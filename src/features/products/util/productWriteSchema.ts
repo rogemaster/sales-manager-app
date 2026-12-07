@@ -13,6 +13,8 @@ import { CUSTOMER_CODE_MAX_LENGTH } from '@/features/products/util/customerCode'
 import { PRODUCT_BULK_MAX_ROWS } from '@/features/products/constant/bulk.constant';
 import { MAX_IMAGE_URL_LENGTH } from '@/shared/constant/upload.constant';
 import { objectBodySchema } from '@/shared/utils/requestBody';
+import { findInformationDisclosureViolation } from '@/features/products/util/disclosureRule';
+import { ProductInformationDisclosure } from '@/features/products/types/product.types';
 
 // integer 컬럼의 범위. 넘으면 Postgres가 던져 배치 전체가 500이 된다.
 const MAX_INT = 2147483647;
@@ -168,6 +170,13 @@ export const findProductWriteViolation = (product: unknown, mode: 'full' | 'part
   if (record.originCountryCode === ORIGIN_ETC) {
     const etc = record.originCountryEtc;
     if (typeof etc !== 'string' || !etc.trim()) return `${subject('원산지(기타)')} 없습니다`;
+  }
+
+  // 모양은 위 루프가 이미 봤다. 여기서는 종류와 그 종류의 필수 항목을 본다.
+  // 부분 모드에서 고시를 보내지 않았으면 저장된 값을 건드리지 않으므로 보지 않는다.
+  if (record.informationDisclosure !== undefined) {
+    const violation = findInformationDisclosureViolation(record.informationDisclosure as ProductInformationDisclosure);
+    if (violation) return violation;
   }
 
   return null;

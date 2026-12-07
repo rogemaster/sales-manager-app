@@ -18,6 +18,7 @@ import {
   toExcelOptionPairs,
   toText,
 } from '@/features/products/util/excelOptions';
+import { toInformationDisclosure } from '@/features/products/util/disclosureExcel';
 
 /**
  * 시트의 한글 표시명을 도메인 코드로 바꾼다. 목록에 없으면 undefined를 돌려주고 호출부가 기본값으로 떨어진다.
@@ -73,7 +74,7 @@ export const productExcelSaveStrategy = (rows: ExcelRowWithErrors[]): Omit<Produ
       keyWords: r[PRODUCT_EXCEL_COL.keyWord]
         ? (r[PRODUCT_EXCEL_COL.keyWord] as string).split(',').map((k) => k.trim())
         : undefined,
-      informationDisclosure: { key: '', id: '', name: '', fields: {} },
+      informationDisclosure: toInformationDisclosure(r),
       createDate: new Date(),
       updateDate: new Date(),
     };

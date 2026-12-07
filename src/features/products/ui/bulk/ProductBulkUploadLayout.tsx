@@ -7,6 +7,7 @@ import {
   PRODUCT_EXCEL_TEMPLATE_UPLOADER,
 } from '../../constant/excel.constants';
 import { PRODUCT_BULK_EXCEL_TEMPLATE } from '../../constant/bulkTemplate.constant';
+import { buildDisclosureGuideSheet } from '../../util/disclosureExcel';
 import { ExcelDataPreview, ExcelDownloader, ExcelUploader } from '@/components/excel';
 
 export const ProductBulkUploadLayout = () => {
@@ -25,6 +26,8 @@ export const ProductBulkUploadLayout = () => {
   const templateNumericColumns = PRODUCT_BULK_EXCEL_TEMPLATE.template
     .filter((item) => item.numeric)
     .map((item) => item.name);
+  // 입력 시트 뒤에 붙는 상품정보고시 코드별 칸 안내
+  const templateExtraSheets = [buildDisclosureGuideSheet()];
 
   return (
     <div className="max-w-[90%] mx-auto space-y-6">
@@ -43,6 +46,7 @@ export const ProductBulkUploadLayout = () => {
           templateInfo={PRODUCT_EXCEL_TEMPLATE_DOWNLOADER.templateInfo}
           templateHeaders={templateHeaders}
           templateNumericColumns={templateNumericColumns}
+          templateExtraSheets={templateExtraSheets}
           templateName="상품등록"
         />
 

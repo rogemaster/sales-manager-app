@@ -216,3 +216,41 @@ describe('validateExcelData - 조건부 필수 검사', () => {
     expect(errors).toHaveLength(0);
   });
 });
+
+describe('validateExcelData - 코드별 필수 컬럼(requiredByCode)', () => {
+  const codeTemplate: ExcelTemplateInfo[] = [
+    { key: 'code', name: '코드', req: true, allowed: ['A', 'B'] },
+    { key: 'f1', name: '칸 1', req: false, requiredByCode: { header: '코드', labels: { A: '색상' } } },
+  ];
+  const codeRow = (over: Record<string, string>) => ({ 코드: 'A', '칸 1': '값', [EXCEL_SHEET_ROW_KEY]: 2, ...over });
+
+  it('코드가 labels에 있고 칸이 비면 EMPTY_REQUIRED_BY_CODE', () => {
+    const { errors } = validateExcelData([codeRow({ 코드: ' A ', '칸 1': ' ' })], codeTemplate);
+
+    expect(errors).toEqual([{ row: 2, header: '칸 1', code: 'EMPTY_REQUIRED_BY_CODE', fieldLabel: '색상' }]);
+  });
+
+  it('코드가 labels에 없으면(선택 항목) 비어도 통과', () => {
+    const { errors } = validateExcelData([codeRow({ 코드: 'B', '칸 1': '' })], codeTemplate);
+
+    expect(errors).toEqual([]);
+  });
+
+  it('코드가 틀린 행은 코드 오류만 낸다', () => {
+    const { errors } = validateExcelData([codeRow({ 코드: 'Z', '칸 1': '' })], codeTemplate);
+
+    expect(errors.map((e) => e.code)).toEqual(['INVALID_VALUE']);
+  });
+
+  it('코드가 빈 행은 EMPTY_VALUE만 낸다', () => {
+    const { errors } = validateExcelData([codeRow({ 코드: '', '칸 1': '' })], codeTemplate);
+
+    expect(errors.map((e) => e.code)).toEqual(['EMPTY_VALUE']);
+  });
+
+  it('컬럼 자체가 없어도 MISSING_FIELD로 보지 않는다', () => {
+    const { errors } = validateExcelData([{ 코드: 'B', [EXCEL_SHEET_ROW_KEY]: 2 }], codeTemplate);
+
+    expect(errors).toEqual([]);
+  });
+});

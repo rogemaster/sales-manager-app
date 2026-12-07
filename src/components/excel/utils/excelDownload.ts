@@ -1,7 +1,14 @@
 import Exceljs from 'exceljs';
 import { saveAs } from 'file-saver';
+import { ExcelExtraSheet } from '@/types/excel.type';
 
-export const excelDownload = (templateHeaders: string[], templateName: string, numericColumns: string[] = []) => {
+// extraSheets는 입력 시트 뒤에 붙는 안내용 시트다. 업로드는 첫 시트만 읽으므로 입력 시트가 반드시 첫 번째여야 한다.
+export const excelDownload = (
+  templateHeaders: string[],
+  templateName: string,
+  numericColumns: string[] = [],
+  extraSheets: ExcelExtraSheet[] = [],
+) => {
   const downloadTemplate = async () => {
     const workbook = new Exceljs.Workbook();
     const worksheet = workbook.addWorksheet(templateName);
@@ -40,6 +47,15 @@ export const excelDownload = (templateHeaders: string[], templateName: string, n
       if (!numericColumns.includes(header)) {
         column.numFmt = '@';
       }
+    });
+
+    extraSheets.forEach(({ name, rows }) => {
+      const sheet = workbook.addWorksheet(name);
+      sheet.addRows(rows);
+      sheet.getRow(1).font = { bold: true };
+      sheet.columns.forEach((column) => {
+        column.width = 20;
+      });
     });
 
     const buffer = await workbook.xlsx.writeBuffer();

@@ -47,6 +47,7 @@
 | `numeric` | 다운로드 양식의 숫자 서식이자, 업로드 시 0 이상 정수 검증(`INVALID_NUMBER`). 현재 숫자 컬럼(공급가·판매가·배송비·총수량)이 전부 같은 규칙이라 표시 하나로 충분하다 — 다른 규칙이 필요한 숫자 컬럼이 생기면 그때 표현을 늘린다 |
 | `remoteImage` | 외부 이미지 주소 컬럼. 업로드 시 `/api/products/image/check`로 확인만 하고 실패 행을 `INVALID_IMAGE`로 잡는다. **R2에 저장하지 않는다** — 사용자가 저장하지 않고 초기화하면 파일만 남는다. 실제 가져오기는 저장 전략이 한다. 빈 값은 확인하지 않고, 필드 오류가 있는 행도 확인한다 |
 | `requiredWhen` | 다른 컬럼이 특정 표시명일 때만 필수(`{ header, value }`, 현재 `원산지(기타)` — 원산지가 '기타'일 때). `req: false`로 두고, 조건에 걸린 행이 비어 있으면 `EMPTY_REQUIRED_WHEN`이다. 컬럼이 없어도 `MISSING_FIELD`로 보지 않는다 — 조건에 안 걸린 행까지 미리보기가 막힌다 |
+| `requiredByCode` | 다른 코드 컬럼의 값에 따라 필수 여부와 의미가 갈리는 컬럼(`{ header, labels }`, 현재 상품정보고시의 `정보고시 N`). 코드가 `labels`의 키이고 칸이 비면 `EMPTY_REQUIRED_BY_CODE`(메시지에 `labels`의 항목명). 코드가 틀리거나 비면 검사하지 않는다 — 코드 컬럼의 `req`·`allowed`가 한 번만 잡는다. 컬럼이 없어도 `MISSING_FIELD`가 아니다. 상품 도메인 표는 `disclosureExcel.ts`가 만들어 넘긴다(공용 계층은 상품 상수를 모른다) |
 | `uniqueCode` | 워크스페이스 안에서 겹치면 안 되는 코드(현재 `고객상품코드`뿐). 파일 안 중복은 묶음의 **모든 행**을 `DUPLICATE_IN_FILE`로, 기존 코드와의 중복은 `/api/products/customer-code/check` 1회 호출로 `DUPLICATE_EXISTING`, 확인 실패는 `CODE_CHECK_FAILED`. 비교는 공백·대소문자 무시 |
 
 - **`uniqueCode`는 100자 초과 코드를 먼저 `INVALID_CODE`로 잡고 확인 대상에서 뺀다.** 확인 API에 보내면 요청 전체가 400이 되어 모든 행이 `CODE_CHECK_FAILED`가 된다.
@@ -78,6 +79,8 @@
 
 **상품(`PRODUCT`)** — `productExcelSaveStrategy` → `resolveExcelMainImages`(외부 이미지를 `/api/products/image/import`로 R2에 가져와 key로 교체, 실패 행은 빼고 `failures`로 모음) → `bulkCreateProducts`.
 
+- **상품정보고시**는 `상품정보고시코드`(`PID-xx`) + `정보고시 1~N` 칸이다. 칸 N = 그 종류 `fields[N-1]`이고, 칸 순서의 정본은 `informationDisclosure.constants.ts`의 배열 순서다(순서를 바꾸면 기존 파일의 값이 다른 항목에 저장된다). 그 종류에 없는 뒤 칸은 오류 없이 무시한다. 변환은 `toInformationDisclosure`(`src/features/products/util/disclosureExcel.ts`). 미리보기에는 고시를 표시하지 않고 오류 메시지로만 알린다(2026-12-08 사용자 결정 — 미리보기 폭을 늘리지 않는다).
+- 다운로드 양식에는 입력 시트 뒤에 `상품정보고시 안내` 시트가 붙는다(`excelDownload`의 `extraSheets`). 업로드는 **첫 시트만** 읽으므로 입력 시트가 반드시 첫 번째여야 한다. 다운로드 카드의 "양식 포함 항목" 목록에는 `정보고시 N`을 보이지 않는다(`PRODUCT_BULK_EXCEL_TEMPLATE_GUIDE`) — 칸 설명은 안내 시트가 한다.
 - 이미지를 못 가져온 행을 빼고 저장하므로 **일부 성공이 정상 결과**다(`ExcelSaveResult = { savedCount, failures }`). 일부 실패는 `warning` 알림 후 초기화, 전부 실패는 오류로 올려 미리보기를 유지한다(다시 시도할 수 있게).
 - 알림은 `formatExcelFailureSummary`로 **첫 오류(시트 행이 가장 작은 것) + `(외 N건 오류)`**만 보여준다. 서버가 보낸 오류 메시지를 api 함수·`onError`에서 고정 문구로 덮지 않는다.
 - 저장 중에는 미리보기의 저장·초기화 버튼을 막고(중복 등록 방지), `ExcelSaveProgressDialog`(닫을 수 없는 모달)로 진행률을 보이며 `beforeunload` 경고를 켠다. `onProgress`는 이미지 단계에서만 알리므로 `done === total`을 상품 정보 저장 단계로 읽는다(`getExcelSaveProgressView`).

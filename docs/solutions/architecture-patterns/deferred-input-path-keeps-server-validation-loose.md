@@ -64,6 +64,6 @@ tags:
 
 ## 남은 것
 
-상품정보제공고시(`informationDisclosure`)는 엑셀이 여전히 받지 않는다. 사용자가 *"상품정보고시는 다음에 따로 다룸"*이라 미뤘다 — 이번 라운드 범위 밖으로 따로 다룬다는 뜻이다. 이 항목도 같은 구조에 놓여 있다. 서버는 `informationDisclosure`를 필수로 두지만 모양(`key`·`id`·`name`·`fields`)만 보므로, 엑셀 전략이 보내는 빈 값(`{ key: '', id: '', name: '', fields: {} }`)도 통과한다. 착수할 때 서버가 내용까지 요구하도록 함께 맞춘다.
+상품정보제공고시(`informationDisclosure`)는 엑셀이 여전히 받지 않는다. 사용자가 *"상품정보고시는 다음에 따로 다룸"*이라 미뤘다 — 이번 라운드 범위 밖으로 따로 다룬다는 뜻이다. 이 항목도 같은 구조에 놓여 있다. 서버는 `informationDisclosure`를 필수로 두지만 모양(`key`·`id`·`name`·`fields`)만 보므로, 엑셀 전략이 보내는 빈 값(`{ key: '', id: '', name: '', fields: {} }`)도 통과한다. 착수할 때 서버가 내용까지 요구하도록 함께 맞춘다. → **2026-12-08 해소.** 엑셀이 고시를 받고 서버가 종류·필수 항목까지 검사한다 — [`excel-required-by-code-column.md`](excel-required-by-code-column.md).
 
 관련: [`display-label-to-domain-code-boundary.md`](display-label-to-domain-code-boundary.md), [`product-vs-shoppingsetting-compliance-field-boundary.md`](product-vs-shoppingsetting-compliance-field-boundary.md). 원 스펙은 로컬 전용 `docs/superpowers/specs/2026-07-19-product-compliance-fields-design.md`.

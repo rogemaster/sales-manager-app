@@ -1,5 +1,5 @@
 import { ExcelDownloaderProps, ExcelUploaderProps, ExcelHeaderProps, ExcelTableColumnsType } from '@/types/excel.type';
-import { PRODUCT_BULK_EXCEL_TEMPLATE, PRODUCT_EXCEL_COL } from './bulkTemplate.constant';
+import { PRODUCT_BULK_EXCEL_TEMPLATE, PRODUCT_BULK_EXCEL_TEMPLATE_GUIDE, PRODUCT_EXCEL_COL } from './bulkTemplate.constant';
 import {
   formatExcelOptionSummary,
   resolveExcelTotalQuantity,
@@ -23,7 +23,7 @@ export const PRODUCT_EXCEL_TEMPLATE_DOWNLOADER: ExcelDownloaderProps = {
     headerDescription: '상품 등록을 위한 엑셀 양식을 다운로드하여 데이터를 입력하세요.',
   },
   isTemplateInfo: true,
-  templateInfo: PRODUCT_BULK_EXCEL_TEMPLATE,
+  templateInfo: PRODUCT_BULK_EXCEL_TEMPLATE_GUIDE,
 };
 
 // 엑셀 업로드

@@ -29,7 +29,7 @@ export function validateExcelData(rowsData: ExcelRowType[], templateInfo: ExcelT
   const errors: ValidationError[] = [];
 
   rowsData.forEach((row) => {
-    templateInfo.forEach(({ name: header, req, allowed, numeric, requiredWhen }) => {
+    templateInfo.forEach(({ name: header, req, allowed, numeric, requiredWhen, requiredByCode }) => {
       if (req && missingField(row, header)) {
         errors.push({ row: getSheetRow(row), header, code: 'MISSING_FIELD' });
         return;
@@ -48,6 +48,20 @@ export function validateExcelData(rowsData: ExcelRowType[], templateInfo: ExcelT
       ) {
         errors.push({ row: getSheetRow(row), header, code: 'EMPTY_REQUIRED_WHEN', requiredWhen });
         return;
+      }
+
+      // requiredWhen과 같은 이유로 컬럼이 없어도 missingField로 보지 않는다.
+      if (requiredByCode) {
+        const code = String(row[requiredByCode.header] ?? '').trim();
+        if (Object.hasOwn(requiredByCode.labels, code) && emptyValue(row, header)) {
+          errors.push({
+            row: getSheetRow(row),
+            header,
+            code: 'EMPTY_REQUIRED_BY_CODE',
+            fieldLabel: requiredByCode.labels[code],
+          });
+          return;
+        }
       }
 
       // 빈 값에는 허용값 오류를 겹쳐 붙이지 않는다. 필수면 위에서 이미 잡혔고,

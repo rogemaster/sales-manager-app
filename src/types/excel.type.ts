@@ -26,6 +26,16 @@ export interface ExcelTemplateInfo {
   // 다른 컬럼이 특정 값일 때만 필수인 컬럼(원산지가 '기타'일 때의 원산지 직접 입력). req는 false로 둔다 —
   // 컬럼이 없거나 비어도 조건에 걸리지 않은 행은 통과하고, 걸린 행만 EMPTY_REQUIRED_WHEN으로 잡는다.
   requiredWhen?: ExcelRequiredWhen;
+  // 다른 코드 컬럼의 값에 따라 필수 여부와 의미가 갈리는 컬럼(상품정보고시의 '정보고시 N'). req는 false로 둔다.
+  // 코드가 labels의 키이면 필수이고, 비어 있으면 EMPTY_REQUIRED_BY_CODE로 잡는다. 코드가 키가 아니면(선택 항목이거나
+  // 틀린 코드) 검사하지 않는다 — 틀린 코드는 코드 컬럼의 allowed가 한 번만 잡는다.
+  requiredByCode?: ExcelRequiredByCode;
+}
+
+// header 컬럼의 값(앞뒤 공백 무시)이 labels의 키이면 필수. 값은 오류 메시지에 쓸 항목명이다.
+export interface ExcelRequiredByCode {
+  header: string;
+  labels: Record<string, string>;
 }
 
 // header 컬럼의 값이(앞뒤 공백 무시) value와 같을 때 필수. value는 시트에 적는 표시명이다.
@@ -50,6 +60,12 @@ export interface ExcelUploaderProps {
   maxRows?: number;
 }
 
+// 다운로드 양식에 입력 시트 뒤로 붙는 안내용 시트. 업로드는 첫 시트만 읽으므로 입력에 영향이 없다.
+export interface ExcelExtraSheet {
+  name: string;
+  rows: string[][];
+}
+
 // 엑셀 다운로드
 export interface ExcelDownloaderProps {
   excelHeader: ExcelHeaderProps;
@@ -57,6 +73,7 @@ export interface ExcelDownloaderProps {
   templateInfo?: ExcelTemplate;
   templateHeaders?: string[];
   templateNumericColumns?: string[];
+  templateExtraSheets?: ExcelExtraSheet[];
   templateName?: string;
 }
 
@@ -83,6 +100,7 @@ export type ValidationErrorCode =
   | 'MISSING_FIELD'
   | 'EMPTY_VALUE'
   | 'EMPTY_REQUIRED_WHEN'
+  | 'EMPTY_REQUIRED_BY_CODE'
   | 'INVALID_VALUE'
   | 'INVALID_NUMBER'
   | 'INVALID_IMAGE'
@@ -111,6 +129,8 @@ export type ValidationError = {
   existingCode?: string;
   // EMPTY_REQUIRED_WHEN에서 채워진다. 어떤 조건 때문에 필수였는지 메시지가 알려주기 위한 값이다.
   requiredWhen?: ExcelRequiredWhen;
+  // EMPTY_REQUIRED_BY_CODE에서 채워진다. 그 행의 코드에서 이 칸이 뜻하는 항목명(예: '색상')이다.
+  fieldLabel?: string;
 };
 
 export type UploadResult = {

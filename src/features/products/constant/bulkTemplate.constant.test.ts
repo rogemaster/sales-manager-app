@@ -5,10 +5,15 @@ import {
   ORIGIN_COUNTRIES,
   TAX_TYPE_OPTIONS,
 } from '@/features/products/constant/compliance.constants';
-import { PRODUCT_BULK_EXCEL_TEMPLATE, PRODUCT_EXCEL_COL } from './bulkTemplate.constant';
+import {
+  PRODUCT_BULK_EXCEL_TEMPLATE,
+  PRODUCT_BULK_EXCEL_TEMPLATE_GUIDE,
+  PRODUCT_EXCEL_COL,
+} from './bulkTemplate.constant';
+import { buildDisclosureTemplateColumns } from '@/features/products/util/disclosureExcel';
 
 describe('PRODUCT_BULK_EXCEL_TEMPLATE', () => {
-  it('컬럼 28개를 정의된 순서대로 갖는다', () => {
+  it('컬럼 43개를 정의된 순서대로 갖는다', () => {
     expect(PRODUCT_BULK_EXCEL_TEMPLATE.template.map((item) => item.name)).toEqual([
       '고객상품코드',
       '상품명',
@@ -38,6 +43,8 @@ describe('PRODUCT_BULK_EXCEL_TEMPLATE', () => {
       'SKU',
       '추가SKU',
       '키워드',
+      '상품정보고시코드',
+      ...Array.from({ length: 14 }, (_, i) => `정보고시 ${i + 1}`),
     ]);
   });
 
@@ -52,7 +59,7 @@ describe('PRODUCT_BULK_EXCEL_TEMPLATE', () => {
   it('숫자 서식이 아닌 컬럼은 전부 텍스트 서식이다', () => {
     const textColumns = PRODUCT_BULK_EXCEL_TEMPLATE.template.filter((item) => !item.numeric).map((item) => item.name);
 
-    expect(textColumns).toHaveLength(24);
+    expect(textColumns).toHaveLength(39);
     expect(textColumns).toContain('모델번호');
     expect(textColumns).toContain('고객상품코드');
     expect(textColumns).toContain('옵션값1');
@@ -77,6 +84,7 @@ describe('PRODUCT_BULK_EXCEL_TEMPLATE', () => {
       '부가세유형',
       '성인상품여부',
       '총수량',
+      '상품정보고시코드',
     ]);
   });
 });
@@ -92,15 +100,19 @@ describe('카테고리 컬럼', () => {
 });
 
 describe('PRODUCT_EXCEL_COL', () => {
+  // 상품정보고시 컬럼(코드 + 정보고시 N)의 헤더 정본은 disclosureExcel.ts다. 칸 수가 상수에서 계산돼 이름표에 두지 않는다.
+  const disclosureKeys = new Set(buildDisclosureTemplateColumns().map(({ key }) => key));
+  const nonDisclosureColumns = PRODUCT_BULK_EXCEL_TEMPLATE.template.filter(({ key }) => !disclosureKeys.has(key));
+
   // 저장 전략·미리보기는 이름표로 셀을 읽고, 시트 헤더는 양식의 name이다. 둘이 어긋나면 그 컬럼이 조용히 빈 값이 된다.
   it('양식의 모든 컬럼이 같은 key의 이름표 글자를 헤더로 쓴다', () => {
-    for (const { key, name } of PRODUCT_BULK_EXCEL_TEMPLATE.template) {
+    for (const { key, name } of nonDisclosureColumns) {
       expect(PRODUCT_EXCEL_COL[key as keyof typeof PRODUCT_EXCEL_COL]).toBe(name);
     }
   });
 
   it('이름표에 양식에 없는 컬럼이 없다', () => {
-    const templateKeys = PRODUCT_BULK_EXCEL_TEMPLATE.template.map(({ key }) => key);
+    const templateKeys = nonDisclosureColumns.map(({ key }) => key);
     expect(Object.keys(PRODUCT_EXCEL_COL).sort()).toEqual([...templateKeys].sort());
   });
 });
@@ -120,5 +132,20 @@ describe('규정 정보 컬럼', () => {
 
   it("원산지(기타)는 원산지가 '기타'일 때만 필수다", () => {
     expect(column('원산지(기타)')).toMatchObject({ req: false, requiredWhen: { header: '원산지', value: '기타' } });
+  });
+});
+
+describe('PRODUCT_BULK_EXCEL_TEMPLATE_GUIDE (화면의 양식 포함 항목)', () => {
+  const names = PRODUCT_BULK_EXCEL_TEMPLATE_GUIDE.template.map(({ name }) => name);
+
+  it('정보고시 N 칸은 보이지 않는다 — 칸 설명은 안내 시트가 한다', () => {
+    expect(names.some((name) => name.startsWith('정보고시 '))).toBe(false);
+  });
+
+  it('상품정보고시코드와 나머지 컬럼은 양식 순서대로 보인다', () => {
+    expect(names).toEqual(
+      PRODUCT_BULK_EXCEL_TEMPLATE.template.map(({ name }) => name).filter((name) => !name.startsWith('정보고시 ')),
+    );
+    expect(names).toContain('상품정보고시코드');
   });
 });

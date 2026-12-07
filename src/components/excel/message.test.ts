@@ -69,3 +69,13 @@ describe('excelValidErrorsCodeToMessages - 조건부 필수', () => {
     expect(error.message).toBe("[원산지(기타)] [원산지] 값이 '기타'이면 비워 둘 수 없습니다.");
   });
 });
+
+describe('excelValidErrorsCodeToMessages - EMPTY_REQUIRED_BY_CODE', () => {
+  it('칸 이름과 항목명을 함께 보여준다', () => {
+    const [error] = excelValidErrorsCodeToMessages([
+      { row: 2, header: '정보고시 2', code: 'EMPTY_REQUIRED_BY_CODE', fieldLabel: '색상' },
+    ]);
+
+    expect(error.message).toBe('[정보고시 2(색상)] 값이 비어 있습니다.');
+  });
+});
