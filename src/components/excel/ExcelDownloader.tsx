@@ -13,9 +13,15 @@ export const ExcelDownloader = ({
   templateInfo,
   templateHeaders,
   templateNumericColumns,
+  templateExtraSheets,
   templateName = '상품등록',
 }: ExcelDownloaderProps) => {
-  const { downloadTemplate } = excelDownload(templateHeaders || [], templateName, templateNumericColumns || []);
+  const { downloadTemplate } = excelDownload(
+    templateHeaders || [],
+    templateName,
+    templateNumericColumns || [],
+    templateExtraSheets || [],
+  );
 
   return (
     <Card className="overflow-hidden">

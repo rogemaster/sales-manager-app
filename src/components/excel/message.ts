@@ -28,6 +28,9 @@ export function excelValidErrorsCodeToMessages(errors: ValidationError[]): Valid
         message: `[${item.header}] [${item.requiredWhen?.header}] 값이 '${item.requiredWhen?.value}'이면 비워 둘 수 없습니다.`,
       };
     }
+    if (item.code === 'EMPTY_REQUIRED_BY_CODE') {
+      return { ...item, message: `[${item.header}(${item.fieldLabel})] 값이 비어 있습니다.` };
+    }
     if (item.code === 'INVALID_VALUE') {
       return {
         ...item,
