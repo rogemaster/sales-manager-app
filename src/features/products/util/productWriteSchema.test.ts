@@ -6,6 +6,14 @@ import {
   productWriteBodySchema,
 } from './productWriteSchema';
 import { PRODUCT_BULK_MAX_ROWS } from '@/features/products/constant/bulk.constant';
+import { PRODUCT_INFO_DISC_TYPES } from '@/features/products/constant/informationDisclosure.constants';
+
+const clothingDisclosure = {
+  key: 'clothing',
+  id: 'PID-01',
+  name: '의류',
+  fields: Object.fromEntries(PRODUCT_INFO_DISC_TYPES.clothing.fields.map((f) => [f.key, '값'])),
+};
 
 const valid = {
   name: '테스트 상품',
@@ -19,7 +27,7 @@ const valid = {
   totalQuantity: 10,
   brand: '브랜드',
   manufacturer: '제조사',
-  informationDisclosure: { key: '', id: '', name: '', fields: {} },
+  informationDisclosure: clothingDisclosure,
   originCountryCode: 'KR',
   taxType: 'TAXABLE',
   adultProductType: 'GENERAL',
@@ -216,6 +224,27 @@ describe('findProductWriteViolation - 규정정보', () => {
     expect(findProductWriteViolation({ ...valid, informationDisclosure: { key: '' } })).toBe(
       '규정정보의 형식이 올바르지 않습니다',
     );
+  });
+
+  it('빈 고시(엑셀이 넣던 값)는 종류 오류로 거부', () => {
+    expect(
+      findProductWriteViolation({ ...valid, informationDisclosure: { key: '', id: '', name: '', fields: {} } }),
+    ).toBe("상품정보고시 종류에 사용할 수 없는 값입니다: ''");
+  });
+
+  it('필수 항목 누락을 거부', () => {
+    const informationDisclosure = { ...clothingDisclosure, fields: { ...clothingDisclosure.fields, color: '' } };
+    expect(findProductWriteViolation({ ...valid, informationDisclosure })).toBe("상품정보고시 '색상'이 없습니다");
+  });
+
+  it('부분 모드: 고시를 보내지 않으면 검사하지 않는다', () => {
+    expect(findProductWriteViolation({ name: '이름만' }, 'partial')).toBeNull();
+  });
+
+  it('부분 모드: 고시를 보내면 전체 규칙을 적용한다', () => {
+    expect(
+      findProductWriteViolation({ informationDisclosure: { key: '', id: '', name: '', fields: {} } }, 'partial'),
+    ).toBe("상품정보고시 종류에 사용할 수 없는 값입니다: ''");
   });
 });
 

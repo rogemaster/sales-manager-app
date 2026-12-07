@@ -6,6 +6,7 @@ vi.mock('server-only', () => ({}));
 import { PRODUCT_IMAGE_PREFIX } from '@/lib/storage';
 import { IMAGE_NOT_OWNED_MESSAGE } from '@/shared/constant/upload.constant';
 import { CUSTOMER_CODE_TYPE_MESSAGE } from '@/features/products/util/customerCode';
+import { PRODUCT_INFO_DISC_TYPES } from '@/features/products/constant/informationDisclosure.constants';
 import { prepareProductWrite } from './prepareProductWrite';
 
 const OWNER = 'owner-1';
@@ -23,7 +24,12 @@ const valid = {
   totalQuantity: 10,
   brand: '브랜드',
   manufacturer: '제조사',
-  informationDisclosure: { key: '', id: '', name: '', fields: {} },
+  informationDisclosure: {
+    key: 'clothing',
+    id: 'PID-01',
+    name: '의류',
+    fields: Object.fromEntries(PRODUCT_INFO_DISC_TYPES.clothing.fields.map((f) => [f.key, '값'])),
+  },
   originCountryCode: 'KR',
   taxType: 'TAXABLE',
   adultProductType: 'GENERAL',
