@@ -207,3 +207,12 @@ describe('productExcelSaveStrategy - 규정 정보', () => {
     expect(product.taxType).toBeUndefined();
   });
 });
+
+describe('productExcelSaveStrategy - 상품정보고시', () => {
+  it('고시 코드로 종류를 찾아 informationDisclosure를 채운다', () => {
+    const [product] = productExcelSaveStrategy([{ ...baseRow, 상품정보고시코드: 'PID-01', '정보고시 2': '블랙' }]);
+
+    expect(product.informationDisclosure).toMatchObject({ key: 'clothing', id: 'PID-01', name: '의류' });
+    expect(product.informationDisclosure.fields.color).toBe('블랙');
+  });
+});

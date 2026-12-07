@@ -8,6 +8,7 @@ import {
   ORIGIN_ETC,
   TAX_TYPE_OPTIONS,
 } from '@/features/products/constant/compliance.constants';
+import { buildDisclosureTemplateColumns } from '@/features/products/util/disclosureExcel';
 
 // 원산지 '기타'의 표시명. 시트에는 코드(ETC)가 아니라 표시명을 적는다.
 const ORIGIN_ETC_NAME = ORIGIN_COUNTRIES.find(({ id }) => id === ORIGIN_ETC)?.name ?? '';
@@ -210,5 +211,17 @@ export const PRODUCT_BULK_EXCEL_TEMPLATE: ExcelTemplate = {
       name: PRODUCT_EXCEL_COL.keyWord,
       req: false,
     },
+    // 상품정보고시. 종류 코드 + 그 종류의 항목을 순서대로 적는 칸들(disclosureExcel.ts).
+    ...buildDisclosureTemplateColumns(),
   ],
+};
+
+/**
+ * 다운로드 카드의 "양식 포함 항목" 목록. `정보고시 N` 칸은 뺀다 — 종류마다 뜻이 달라 목록 한 줄로 설명할 수 없고,
+ * 칸별 항목·필수 여부는 양식의 `상품정보고시 안내` 시트가 보여준다(2026-12-08 사용자 결정).
+ * 업로드 검증은 이 목록이 아니라 PRODUCT_BULK_EXCEL_TEMPLATE 전체를 쓴다.
+ */
+export const PRODUCT_BULK_EXCEL_TEMPLATE_GUIDE: ExcelTemplate = {
+  ...PRODUCT_BULK_EXCEL_TEMPLATE,
+  template: PRODUCT_BULK_EXCEL_TEMPLATE.template.filter(({ requiredByCode }) => !requiredByCode),
 };

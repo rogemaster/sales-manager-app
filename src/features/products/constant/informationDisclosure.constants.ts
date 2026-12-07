@@ -163,6 +163,15 @@ export const PRODUCT_INFO_DISC_CATEGORY: Record<string, InformationDisclosureCat
   },
 } as const;
 
+/**
+ * 각 종류의 fields 배열 순서가 상품 엑셀 양식의 `정보고시 N` 칸 순서다(N = 배열 index + 1).
+ * 순서를 바꾸거나 중간에 항목을 넣으면 이미 작성된 엑셀 파일의 값이 다른 항목으로 저장된다.
+ * 항목을 추가해야 하면 배열 끝에 붙인다.
+ *
+ * 종류의 id·name 문구도 바꾸지 않는다. 서버(findInformationDisclosureViolation)가 저장된 고시의 id·name이
+ * 이 상수와 정확히 같은지 확인하므로, 바꾸면 이전 문구로 저장된 상품을 수정 화면에서 저장할 때
+ * "종류 정보가 일치하지 않습니다"로 막힌다(같은 종류를 다시 골라도 갱신되지 않는다). 바꿔야 하면 기존 데이터 처리와 함께 정한다.
+ */
 export const PRODUCT_INFO_DISC_TYPES: Record<string, InformationDisclosure> = {
   clothing: {
     ...PRODUCT_INFO_DISC_CATEGORY['clothing'],
