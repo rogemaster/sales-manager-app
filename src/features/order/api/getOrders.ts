@@ -1,9 +1,9 @@
 import { PaginationMeta } from '@/types/common.type';
-import { Order, OrderSearchType } from '../types/order.types';
+import { OrderSearchType, OrderView } from '../types/order.types';
 import { throwIfNotOk } from '@/shared/utils/apiResponse';
 
 export interface GetOrdersResponse extends PaginationMeta {
-  orders: Order[];
+  orders: OrderView[];
 }
 
 export const getOrders = async (filters: OrderSearchType, page: number, pageSize: number = 20) => {

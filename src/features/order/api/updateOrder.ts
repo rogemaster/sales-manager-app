@@ -1,8 +1,8 @@
-import { Order } from '../types/order.types';
+import { OrderView } from '../types/order.types';
 import { OrderWriteValues } from '../util/orderWrite';
 import { throwIfNotOk } from '@/shared/utils/apiResponse';
 
-export const updateOrder = async (orderId: string, values: OrderWriteValues): Promise<Order> => {
+export const updateOrder = async (orderId: string, values: OrderWriteValues): Promise<OrderView> => {
   const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/api/orders/${orderId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

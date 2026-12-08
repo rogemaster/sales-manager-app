@@ -24,6 +24,11 @@ export const PERMISSIONS = {
   'shoppingSetting.update': ['super_admin', 'admin'],
   'shoppingSetting.changeStatus': ['super_admin', 'admin'],
   'shoppingSetting.delete': ['super_admin', 'admin'],
+
+  // 주문 엑셀폼 = 사용자 정의 쇼핑몰 설정. 업로드(주문 등록)·다운로드·목록 조회는 일상 업무라 전 등급이다(2026-12-08).
+  'orderExcelForm.create': ['super_admin', 'admin'],
+  'orderExcelForm.update': ['super_admin', 'admin'],
+  'orderExcelForm.changeStatus': ['super_admin', 'admin'],
 } as const satisfies Record<string, readonly UserGrade[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

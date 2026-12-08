@@ -10,9 +10,11 @@ import {
   deliveryCompanyAtom,
 } from '@/features/order/store/search.store';
 import { SHOPPING_MALL_OPTIONS } from '@/shared/constant/shoppingMall.constant';
+import { MallCode } from '@/shared/types/mallCode';
+import { useGetOrderMallOptions } from '@/features/order/api/useGetOrderMallOptions';
 import { ALL_FILTER_OPTION } from '@/shared/constant/filter.constant';
 import { DELIVERY_COMPANY } from '@/shared/constant/delivery.constant';
-import { FilterOption, ShoppingMalls } from '@/types/common.type';
+import { FilterOption } from '@/types/common.type';
 
 // 쇼핑몰별 계정 ID 목록 (실 데이터 연동 전 빈 매핑)
 const MALL_ACCOUNTS: Record<string, FilterOption[]> = {};
@@ -22,7 +24,12 @@ export const OrderMallFilter = () => {
   const [mallId, setMallId] = useAtom(mallIdAtom);
   const [deliveryCompany, setDeliveryCompany] = useAtom(deliveryCompanyAtom);
 
-  const mallOptions = useMemo<FilterOption[]>(() => [ALL_FILTER_OPTION, ...SHOPPING_MALL_OPTIONS], []);
+  // 엑셀폼 몰은 워크스페이스마다 달라 서버에서 받는다. 받기 전에는 고정 몰만 보인다.
+  const { data } = useGetOrderMallOptions();
+  const mallOptions = useMemo<FilterOption[]>(
+    () => [ALL_FILTER_OPTION, ...(data?.options ?? SHOPPING_MALL_OPTIONS)],
+    [data],
+  );
 
   const accountOptions = useMemo<FilterOption[]>(
     () => [ALL_FILTER_OPTION, ...(mallCode !== 'ALL' ? (MALL_ACCOUNTS[mallCode] ?? []) : [])],
@@ -32,7 +39,7 @@ export const OrderMallFilter = () => {
   const deliveryOptions: FilterOption[] = [ALL_FILTER_OPTION, ...DELIVERY_COMPANY];
 
   const handleMallChange = (value: string) => {
-    setMallCode(value as ShoppingMalls | 'ALL');
+    setMallCode(value as MallCode | 'ALL');
     setMallId('ALL');
   };
 

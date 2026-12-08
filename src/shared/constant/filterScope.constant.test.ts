@@ -13,6 +13,7 @@ const IN_SCOPE: Record<FilterScopeId, string[]> = {
   ],
   order: ['/order/list', '/order/order_1a2b3c4d'],
   orderCollect: ['/order/collect'],
+  orderExcelForm: ['/order/create'],
   account: ['/account/user', '/account/user/create'],
 };
 
@@ -24,6 +25,7 @@ const OUT_OF_SCOPE: Record<FilterScopeId, string[]> = {
   mallLinkedProduct: ['/shopping/register', '/shopping/settings'],
   order: ['/order/collect', '/order/create', '/order', '/order/list/extra', '/home'],
   orderCollect: ['/order/list', '/order/order_1'],
+  orderExcelForm: ['/order/list', '/order/collect', '/order/create-other'],
   account: ['/account', '/profile/edit', '/home'],
 };
 

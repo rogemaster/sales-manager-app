@@ -29,6 +29,16 @@ export const generatorUserId = () => {
   return `usr_${uuidv4().replace(/-/g, '').slice(0, 8)}`;
 };
 
+// 엑셀폼 쇼핑몰 코드 — 폼 생성 때 서버가 부여한다. 'XL_'로 시작해 고정 몰 코드와 겹치지 않는다(isExcelMallCode).
+export const generatorExcelMallCode = (): `XL_${string}` => {
+  return `XL_${uuidv4().split('-')[0].toUpperCase()}`;
+};
+
+// 주문 엑셀폼 행 id
+export const generatorOrderExcelFormCode = () => {
+  return `oef_${uuidv4().split('-')[0]}`;
+};
+
 // 쇼핑몰계정 — 서버가 채번한다(클라이언트 채번을 신뢰하지 않는다)
 export const generatorShoppingAccountCode = () => {
   return `sa_${uuidv4().split('-')[0]}`;

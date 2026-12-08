@@ -24,6 +24,7 @@ const FILTER_SCOPES = {
   mallLinkedProduct: under('/shopping/linked-products'),
   order: listWithDetail('/order/list', '/order', ['list', 'collect', 'create']),
   orderCollect: under('/order/collect'),
+  orderExcelForm: under('/order/create'),
   account: under('/account/user'),
 } satisfies Record<string, (path: string) => boolean>;
 

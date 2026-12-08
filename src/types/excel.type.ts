@@ -147,7 +147,8 @@ export type ValidationResult = {
 };
 
 // 엑셀 저장 대상 도메인. 미리보기 화면과 저장 전략 선택이 같은 값을 쓴다.
-export type ExcelSaveType = 'PRODUCT' | 'ORDER';
+// 주문 엑셀은 미리보기 없이 엑셀폼 매칭으로 올리므로 이 경로를 쓰지 않는다(features/orderExcelForm).
+export type ExcelSaveType = 'PRODUCT';
 
 // 업로드 시 이미지 주소 하나를 확인하는 함수. ok: false는 이미지 자체의 문제이고, 확인 요청이 실패하면 throw한다.
 export type ExcelImageCheckFn = (url: string) => Promise<{ ok: true } | { ok: false; reason: string }>;

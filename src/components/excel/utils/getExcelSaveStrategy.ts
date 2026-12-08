@@ -1,9 +1,7 @@
-import { orderExcelSaveStrategy } from '../strategies/orderExcelSaveStrategy';
 import { productExcelSaveStrategy } from '../strategies/productExcelSaveStrategy';
 import { bulkCreateProducts } from '@/features/products/api/bulkCreateProducts';
 import { importProductImage } from '@/features/products/api/importProductImage';
 import { resolveExcelMainImages } from '@/features/products/util/excelMainImage';
-import { bulkCreateOrders } from '@/features/order/api/bulkCreateOrders';
 import { REMOTE_IMAGE_CONCURRENCY } from '@/shared/constant/upload.constant';
 import { ExcelSaveFn, ExcelSaveType } from '@/types/excel.type';
 import { formatExcelFailureSummary } from './formatExcelFailureSummary';
@@ -33,11 +31,6 @@ export const getExcelSaveStrategy = (type: ExcelSaveType, ownerId: string): Exce
         );
 
         return { savedCount: resolved.length, failures };
-      };
-    case 'ORDER':
-      return async (rows) => {
-        await bulkCreateOrders(orderExcelSaveStrategy(rows), ownerId);
-        return { savedCount: rows.length, failures: [] };
       };
   }
 };

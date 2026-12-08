@@ -34,7 +34,7 @@
 
 `ExcelProvider`(jotai `<Provider>`)로 Excel 화면 트리를 감싼다. 현재 적용: `products/bulk/page.tsx`.
 
-**이 패턴은 자기 완결적 기능 상태에만 쓴다.** `<Provider>`는 하위 트리에 새 store를 만들어 그 트리가 읽는 **모든 atom**을 초기값으로 되돌린다. auth 정보는 `(authenticated)/layout.tsx`가 전역 store에 주입하므로, 감싼 트리에서는 `workspaceOwnerIdAtom`이 `''`이 되어 `enabled: !!workspaceOwnerId` 쿼리가 에러도 요청도 없이 영구 비활성화된다. `products/bulk`가 괜찮은 것은 운이 섞여 있다 — 그 트리의 `ExcelDataPreview`도 `workspaceOwnerIdAtom`을 읽어 `''`을 받지만, 쿼리 게이팅에 쓰지 않고 상품 bulk route가 `ownerId`를 세션에서 꺼내 무시하기 때문이다. **주문(`ORDER`) 전략은 이 값을 요청에 싣는다 — 주문 엑셀 route를 만들 때 `ownerId`를 세션에서 꺼내지 않으면, `ExcelProvider` 안의 화면은 빈 `ownerId`로 저장한다.** 화면 간 상태 격리 용도로는 쓸 수 없다 — [`scoped-jotai-provider-breaks-auth-atoms.md`](../../docs/solutions/architecture-patterns/scoped-jotai-provider-breaks-auth-atoms.md)
+**이 패턴은 자기 완결적 기능 상태에만 쓴다.** `<Provider>`는 하위 트리에 새 store를 만들어 그 트리가 읽는 **모든 atom**을 초기값으로 되돌린다. auth 정보는 `(authenticated)/layout.tsx`가 전역 store에 주입하므로, 감싼 트리에서는 `workspaceOwnerIdAtom`이 `''`이 되어 `enabled: !!workspaceOwnerId` 쿼리가 에러도 요청도 없이 영구 비활성화된다. `products/bulk`가 괜찮은 것은 운이 섞여 있다 — 그 트리의 `ExcelDataPreview`도 `workspaceOwnerIdAtom`을 읽어 `''`을 받지만, 쿼리 게이팅에 쓰지 않고 상품 bulk route가 `ownerId`를 세션에서 꺼내 무시하기 때문이다. 화면 간 상태 격리 용도로는 쓸 수 없다 — [`scoped-jotai-provider-breaks-auth-atoms.md`](../../docs/solutions/architecture-patterns/scoped-jotai-provider-breaks-auth-atoms.md)
 
 ---
 
@@ -85,7 +85,19 @@
 - 알림은 `formatExcelFailureSummary`로 **첫 오류(시트 행이 가장 작은 것) + `(외 N건 오류)`**만 보여준다. 서버가 보낸 오류 메시지를 api 함수·`onError`에서 고정 문구로 덮지 않는다.
 - 저장 중에는 미리보기의 저장·초기화 버튼을 막고(중복 등록 방지), `ExcelSaveProgressDialog`(닫을 수 없는 모달)로 진행률을 보이며 `beforeunload` 경고를 켠다. `onProgress`는 이미지 단계에서만 알리므로 `done === total`을 상품 정보 저장 단계로 읽는다(`getExcelSaveProgressView`).
 
-**주문(`ORDER`)** — `orderExcelSaveStrategy` → `bulkCreateOrders`(`POST /api/orders/bulk` — **목적지 route 없음**, 2026-10-01 MSW 제거). 전략·API는 있지만 **`saveType="ORDER"`를 쓰는 화면이 없다**(`order/create`는 빈 자리표시 화면이고 메뉴에도 없다).
+**주문은 이 저장 경로를 쓰지 않는다**(2026-12-08, `ExcelSaveType`은 `PRODUCT`뿐). 아래 "주문 엑셀 등록" 절 참고.
+
+## 주문 엑셀 등록 — 엑셀폼 매칭, 미리보기 없음
+
+`/order/create`(`features/orderExcelForm`). 상품 대량등록과 구조가 다르다 — 고정 템플릿 대신 **사용자가 만든 엑셀폼**(제목 → 주문 필드 매칭)으로 몰 파일을 그대로 올린다. 엑셀폼 1개 = 사용자 정의 쇼핑몰 1개(`domain-design.md`).
+
+- **필드 정본은 `ORDER_EXCEL_FIELDS`**(`orderExcelField.constant.ts`) 하나다 — 매칭 드롭다운, 기본 양식 제목, 행 검증(`kind`)이 전부 이 표를 읽는다. DB에서 NOT NULL이면 필수.
+- **제목은 글자로 찾는다**(`normalizeHeader` — 앞뒤 공백 무시, 열 순서 무관). 매칭한 제목이 파일에 없으면 업로드를 막는다. 폼 파일에 같은 제목이 둘이면 폼을 만들 수 없다.
+- **값은 우리 서비스 형식이어야 한다** — 엑셀폼은 제목 차이만 흡수한다(배송타입 표시명, 결제일 `YYYY-MM-DD[ HH:mm]`, 연락처 `phone.ts`). 숫자·결제일로 매칭된 칸은 원래 값으로 읽는다 — 결제일 날짜 서식 셀은 글자로 읽으면 `9/17/26`이 된다(`readOrderExcelFile`).
+- **행 검증은 `validateOrderExcelRow` 하나를 화면과 `POST /api/orders/bulk`가 같이 쓴다.** 한 행의 오류를 전부 모은다.
+- **미리보기 없이 오류 목록만, 전부 아니면 전무.** 오류가 하나라도 있으면 아무것도 저장하지 않고 오류를 **전부**(시트 행 순) 보여준다 — 일부만 저장하면 고친 파일을 다시 올릴 때 중복 오류가 섞인다. 상품 bulk의 "첫 오류 + 외 N건"과 다르다.
+- 쇼핑몰주문번호 = 상품주문번호(상품 줄마다 다름). 중복 기준은 워크스페이스 + 몰 + 번호 — 파일 안 중복은 해당 행 전부, 기존 주문과의 중복은 route가 잡는다.
+- 한 번에 최대 50건(`ORDER_EXCEL_MAX_ROWS`). `ownerId`·쇼핑몰ID(업로더 이메일)는 route가 세션에서 꺼낸다.
 
 ### 표시명을 `as`로 통과시키지 않는다
 
@@ -98,7 +110,7 @@
 | 도메인 | 처리 층 |
 |--------|---------|
 | 상품 `POST /api/products/bulk` | route handler (Neon + R2) — `src/app/api/products/bulk/route.ts` |
-| 주문 `POST /api/orders/bulk` | 없음 — 주문 엑셀 화면을 만들 때 route로 구현 |
+| 주문 `POST /api/orders/bulk` | route handler — `src/app/api/orders/bulk/route.ts`. 요청 `{ formId, rows }`, 행 오류는 `400 { errors: { rowIndex, error }[] }`로 **전부** |
 
 상품 bulk route가 엑셀 경로에 요구하는 것:
 
@@ -114,5 +126,4 @@
 | 기능 | 상태 |
 |------|------|
 | 상품 대량 등록 (`products/bulk`) | ✅ 완료 |
-| 주문 대량 등록 전략·API 함수 (`orderExcelSaveStrategy`, `bulkCreateOrders`) | ⚠️ 있음 — 쓰는 화면·목적지 route 없음(MSW 제거) |
-| 주문 대량 등록 화면 (`order/create`) | ⬜ 미구현 (빈 자리표시) |
+| 주문 엑셀 등록 (`order/create`, 엑셀폼) | ✅ 완료 (2026-12-08) |

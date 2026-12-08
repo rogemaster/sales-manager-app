@@ -1,5 +1,5 @@
-import { OrderCreateLayout } from '@/features/order/ui/create/OrderCreateLayout';
+import { OrderExcelFormLayout } from '@/features/orderExcelForm/ui/OrderExcelFormLayout';
 
 export default function OrderCreate() {
-  return <OrderCreateLayout />;
+  return <OrderExcelFormLayout />;
 }

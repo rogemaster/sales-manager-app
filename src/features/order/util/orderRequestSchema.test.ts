@@ -35,6 +35,14 @@ describe('orderListRequestSchema', () => {
     }
   });
 
+  it.each(['COUP', 'XL_AB12CD34', 'XL_DEFAULT'])('쇼핑몰 %s를 받는다(고정 몰·엑셀폼 몰)', (mallCode) => {
+    expect(orderListRequestSchema.safeParse({ filters: { ...filters, mallCode }, page: 1 }).success).toBe(true);
+  });
+
+  it.each(['xl_abc', 'FOO', 'XL_'])('알 수 없는 쇼핑몰 코드 %s는 거절한다', (mallCode) => {
+    expect(orderListRequestSchema.safeParse({ filters: { ...filters, mallCode }, page: 1 }).success).toBe(false);
+  });
+
   it('클라이언트가 보낸 ownerId는 버린다', () => {
     const parsed = orderListRequestSchema.parse({ ownerId: 'someone', filters, page: 1 });
     expect(parsed).not.toHaveProperty('ownerId');

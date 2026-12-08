@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { OrderDetail } from '../../types/order.types';
-import { getShoppingMallName } from '@/utils/shoppingMallGenerator';
+
 import { DELIVERY_TYPE_OPTION } from '@/shared/constant/delivery.constant';
 import { Field } from './Field';
 
@@ -35,7 +35,7 @@ export const OrderInfoSection = ({ order }: Props) => {
             <p className="text-sm font-medium">{order.orderCollectionDate}</p>
           </Field>
           <Field label="쇼핑몰">
-            <p className="text-sm font-medium">{getShoppingMallName(order.mallCode)}</p>
+            <p className="text-sm font-medium">{order.mallName}</p>
           </Field>
           <Field label="주문상품명">
             <p className="text-sm font-medium">{order.orderProductName}</p>
