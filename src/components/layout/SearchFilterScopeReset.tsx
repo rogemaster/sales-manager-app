@@ -12,6 +12,7 @@ import { resetFilterAtom as resetOrderFilterAtom } from '@/features/order/store/
 import { resetFilterAtom as resetProductFilterAtom } from '@/features/products/store/search.store';
 import { resetFilterAtom as resetAccountFilterAtom } from '@/features/shoppingAccount/store/search.store';
 import { resetFilterAtom as resetSettingFilterAtom } from '@/features/shoppingSetting/store/search.store';
+import { resetFilterAtom as resetOrderExcelFormFilterAtom } from '@/features/orderExcelForm/store/orderExcelForm.store';
 
 // 범위 id마다 그 화면 store의 초기화 atom. 범위를 추가하고 여기 연결을 빠뜨리면 컴파일 오류가 난다.
 const RESET_ATOMS: Record<FilterScopeId, WritableAtom<null, [], void>> = {
@@ -22,6 +23,7 @@ const RESET_ATOMS: Record<FilterScopeId, WritableAtom<null, [], void>> = {
   mallLinkedProduct: resetLinkedProductFilterAtom,
   order: resetOrderFilterAtom,
   orderCollect: resetCollectFilterAtom,
+  orderExcelForm: resetOrderExcelFormFilterAtom,
   account: resetUserFilterAtom,
 };
 
