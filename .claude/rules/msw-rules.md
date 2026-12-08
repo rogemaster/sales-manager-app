@@ -21,7 +21,6 @@
 
 - **서버 MSW(`setupServer`)를 다시 켜지 않는다.** Node의 MSW는 서버의 모든 `fetch`를 가로챈다. `neon-http`는 쿼리를 `fetch`로 보내므로 `[MSW] Warning`이 쿼리마다 SQL과 파라미터를 로그에 남긴다(2026-09-24, `auth-db-msw-boundary.md`의 "MSW를 켜는 범위" 절).
 - 외부몰이 필요한 흐름은 mock이 아니라 **시뮬레이터 route**(`src/simulators/`, `/api/external/<몰>/...`)로 만든다. 앱은 시뮬레이터를 import하지 않고 HTTP로만 부른다.
-- 주문 엑셀 대량등록(`bulkCreateOrders` → `POST /api/orders/bulk`)은 목적지 route가 없다 — 화면을 만들 때 route로 구현한다(`excel.md`).
 
 ## HTTP 메서드 선택 기준
 
