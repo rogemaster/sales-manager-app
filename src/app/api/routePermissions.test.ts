@@ -31,6 +31,9 @@ import * as shoppingSettingDelete from './shopping/settings/delete/route';
 import * as accountUsers from './account/users/route';
 import * as accountUsersCreate from './account/users/create/route';
 import * as accountUsersApprove from './account/users/approve/route';
+import * as orderExcelForms from './order-excel-forms/route';
+import * as orderExcelFormById from './order-excel-forms/[id]/route';
+import * as orderExcelFormStatus from './order-excel-forms/status/route';
 
 type Handler = (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
 
@@ -88,6 +91,19 @@ const CASES: RouteCase[] = [
   { name: 'POST /account/users/create', handler: accountUsersCreate.POST as Handler, method: 'POST', allowed: SA_A },
   { name: 'DELETE /account/users', handler: accountUsers.DELETE as Handler, method: 'DELETE', allowed: SA },
   { name: 'PATCH /account/users/approve', handler: accountUsersApprove.PATCH as Handler, method: 'PATCH', allowed: SA },
+  { name: 'POST /order-excel-forms', handler: orderExcelForms.POST as Handler, method: 'POST', allowed: SA_A },
+  {
+    name: 'PATCH /order-excel-forms/[id]',
+    handler: orderExcelFormById.PATCH as Handler,
+    method: 'PATCH',
+    allowed: SA_A,
+  },
+  {
+    name: 'PATCH /order-excel-forms/status',
+    handler: orderExcelFormStatus.PATCH as Handler,
+    method: 'PATCH',
+    allowed: SA_A,
+  },
 ];
 
 const sessionOf = (grade: UserGrade) => ({ id: 'usr_actor', ownerId: 'usr_owner', grade, email: 'actor@example.com' });

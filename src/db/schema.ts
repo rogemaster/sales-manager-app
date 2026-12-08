@@ -23,12 +23,14 @@ import type {
   MallLinkSendSource,
   MallLinkStatus,
 } from '@/features/mallLinkedProduct/types/mallLinkedProduct.types';
-import type { ShoppingMalls } from '@/types/common.type';
+import type { ExcelMallCode, MallCode } from '@/shared/types/mallCode';
+import type { OrderExcelMappings } from '@/features/orderExcelForm/types/orderExcelForm.types';
 import type { DeliveryTypeId } from '@/shared/constant/delivery.constant';
 import type { MallSyncAction, OrderClaimType, OrderStatusTypes } from '@/features/order/types/order.types';
 import type { CollectionResultStatus } from '@/features/order/types/collection.types';
 // drizzle-kit이 이 파일을 직접 실행하므로 값 import는 @ 별칭 없이 상대 경로로 둔다(타입 import는 지워져 무관하다).
 import { CUSTOMER_CODE_UNIQUE_INDEX } from '../lib/customerCodeUniqueViolation';
+import { ORDER_EXCEL_FORM_NAME_UNIQUE_INDEX, ORDER_SHOP_ORDER_UNIQUE_INDEX } from '../lib/uniqueViolation';
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
@@ -246,7 +248,7 @@ export const orders = pgTable(
     ownerId: text('owner_id').notNull(),
 
     shopOrderNumber: text('shop_order_number').notNull(),
-    mallCode: text('mall_code').$type<ShoppingMalls>().notNull(),
+    mallCode: text('mall_code').$type<MallCode>().notNull(),
     mallId: text('mall_id').notNull(),
     shopProductId: text('shop_product_id').notNull(),
     orderProductName: text('order_product_name').notNull(),
@@ -287,7 +289,7 @@ export const orders = pgTable(
   (table) => [
     index('orders_owner_collected_idx').on(table.ownerId, table.collectedAt.desc()),
     // 수집 중복 판정 키(스펙 §1). 빈 번호(API 없는 몰의 엑셀 주문)는 비교하지 않는다 — ON CONFLICT도 같은 WHERE를 붙인다.
-    uniqueIndex('orders_owner_mall_shop_order_unique')
+    uniqueIndex(ORDER_SHOP_ORDER_UNIQUE_INDEX)
       .on(table.ownerId, table.mallCode, table.shopOrderNumber)
       .where(sql`${table.shopOrderNumber} <> ''`),
   ],
@@ -383,3 +385,30 @@ export const orderCollections = pgTable('order_collections', {
   // 네이버 외 몰 무작위 생성 기준 시각. 네이버는 시뮬레이터가 자체 관리한다.
   generatedAt: timestamp('generated_at', tz),
 });
+
+/**
+ * 주문 엑셀폼 = 사용자 정의 쇼핑몰(2026-12-08). name이 쇼핑몰명, mall_code는 생성 때 서버가 부여하고 바꾸지 않는다.
+ * 주문(orders.mall_code)은 이 코드를 갖고, 화면 표시명은 항상 현재 name에서 찾는다 — 이름을 고치면 기존 주문에도 반영된다.
+ * 삭제하지 않는다(사용안함으로만 끈다) — 지우면 그 폼으로 올린 주문의 몰 이름이 사라진다.
+ */
+export const orderExcelForms = pgTable(
+  'order_excel_forms',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    // 앞뒤 공백을 지운 표기로 저장한다. 비교 기준(lower)은 toFormNameKey와 같다.
+    name: text('name').notNull(),
+    mallCode: text('mall_code').$type<ExcelMallCode>().notNull().unique(),
+    headers: jsonb('headers').$type<string[]>().notNull(),
+    mappings: jsonb('mappings').$type<OrderExcelMappings>().notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdByEmail: text('created_by_email').notNull(),
+    createdAt: timestamp('created_at', tz).notNull(),
+    updatedAt: timestamp('updated_at', tz).notNull(),
+  },
+  (table) => [
+    // 앱 검사(findFormNameProblem)와 동시 생성 사이의 마지막 방어선.
+    uniqueIndex(ORDER_EXCEL_FORM_NAME_UNIQUE_INDEX).on(table.ownerId, sql`lower(${table.name})`),
+    index('order_excel_forms_owner_created_idx').on(table.ownerId, table.createdAt.desc()),
+  ],
+);
