@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { atom } from 'jotai';
 import { OrderSearchType } from '../types/order.types';
-import { ShoppingMalls } from '@/types/common.type';
+import { MallCode } from '@/shared/types/mallCode';
 import { createFilterGroup } from '@/shared/utils/filterGroup';
 
 const DEFAULT_DATE_TYPE = 'orderCollectionDate';
@@ -19,7 +19,7 @@ export const currentPageAtom = filters.atom<number>(1);
 export const dateTypeAtom = filters.atom<string>(DEFAULT_DATE_TYPE);
 export const startDateAtom = filters.atom<string>(DEFAULT_START_DATE);
 export const endDateAtom = filters.atom<string>(DEFAULT_END_DATE);
-export const mallCodeAtom = filters.atom<ShoppingMalls | 'ALL'>('ALL');
+export const mallCodeAtom = filters.atom<MallCode | 'ALL'>('ALL');
 export const mallIdAtom = filters.atom<string>('ALL');
 export const deliveryCompanyAtom = filters.atom<string>('ALL');
 export const orderStatusAtom = filters.atom<string>(DEFAULT_ORDER_STATUS);

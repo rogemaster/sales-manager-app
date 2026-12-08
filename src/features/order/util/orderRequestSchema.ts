@@ -2,7 +2,14 @@ import { z } from 'zod';
 import { SHOPPING_MALL_CODES } from '@/shared/constant/shoppingMall.constant';
 import { ALL_FILTER_OPTION } from '@/shared/constant/filter.constant';
 import { DELIVERY_COMPANY } from '@/shared/constant/delivery.constant';
-import { filterCodeSchema, filterTextSchema, listPageFields, searchDateSchema } from '@/shared/utils/listRequest';
+import {
+  filterCodeSchema,
+  filterTextSchema,
+  INVALID_FILTER_MESSAGE,
+  listPageFields,
+  searchDateSchema,
+} from '@/shared/utils/listRequest';
+import { isExcelMallCode } from '@/shared/types/mallCode';
 import { bulkIdsRequestSchema } from '@/shared/utils/bulkRequest';
 import { maxLengthMessage, TEXT_LIMITS } from '@/shared/utils/textLimit';
 import { ORDER_DATE_TYPE, ORDER_SEARCH_TYPE, ORDER_STATUS, ORDER_STATUS_CODES } from '../constant/status.constants';
@@ -16,7 +23,13 @@ export const orderListRequestSchema = z.object({
     dateType: filterCodeSchema(ORDER_DATE_TYPE.map(({ id }) => id)),
     startDate: searchDateSchema,
     endDate: searchDateSchema,
-    mallCode: filterCodeSchema([ALL_FILTER_OPTION.id, ...SHOPPING_MALL_CODES]),
+    // 고정 몰 + 엑셀폼 몰(XL_). 엑셀 코드는 형식만 본다 — 남의 폼 코드여도 owner_id 조건 때문에 0건일 뿐이다.
+    mallCode: z.union(
+      [filterCodeSchema([ALL_FILTER_OPTION.id, ...SHOPPING_MALL_CODES]), z.string().refine(isExcelMallCode)],
+      {
+        errorMap: () => ({ message: INVALID_FILTER_MESSAGE }),
+      },
+    ),
     // 'ALL' 또는 몰 로그인 ID(orders.mall_id — 쇼핑몰계정 행 id가 아니다). 남의 것이어도 owner_id 조건 때문에 0건일 뿐이다.
     mallId: filterTextSchema(TEXT_LIMITS.shortText),
     deliveryCompany: filterCodeSchema(withAll(DELIVERY_COMPANY)),

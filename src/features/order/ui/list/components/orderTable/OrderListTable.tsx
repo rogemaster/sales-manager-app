@@ -3,18 +3,18 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ORDERLIST_TABLE_HEAD } from '@/features/order/constant/table.constant';
-import { Order } from '@/features/order/types/order.types';
+import { OrderView } from '@/features/order/types/order.types';
 import { Edit } from 'lucide-react';
 import { useAtom } from 'jotai';
 import { useRouter } from 'next/navigation';
 import { generatorDeliveryType } from '@/utils/deliveryGenerator';
 import { phoneNumberFormatter } from '@/utils/numberGenerator';
-import { getShoppingMallName } from '@/utils/shoppingMallGenerator';
+
 import { selectedOrdersAtom } from '@/features/order/store/search.store';
 import { MALL_SYNC_ACTION_LABEL } from '@/features/order/util/orderMallSync';
 
 interface OrderListTableProps {
-  orders: Order[];
+  orders: OrderView[];
 }
 
 export const OrderListTable = ({ orders }: OrderListTableProps) => {
@@ -71,7 +71,7 @@ export const OrderListTable = ({ orders }: OrderListTableProps) => {
             <TableCell className="text-center">{order.orderCollectionDate}</TableCell>
             <TableCell className="font-mono text-sm text-muted-foreground text-center">{order.orderNumber}</TableCell>
             <TableCell className="text-center">{order.shopOrderNumber}</TableCell>
-            <TableCell className="text-center">{getShoppingMallName(order.mallCode)}</TableCell>
+            <TableCell className="text-center">{order.mallName}</TableCell>
             <TableCell className="text-center">{order.mallId}</TableCell>
             <TableCell className="text-center">
               <OrderStatusBadge status={order.orderStatus} />

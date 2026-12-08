@@ -7,7 +7,8 @@ import { requireSession } from '@/shared/utils/apiAuth';
 import { toKstDateRange } from '@/shared/utils/date';
 import { parseRequestBody } from '@/shared/utils/requestBody';
 import { serverErrorResponse } from '@/shared/utils/serverError';
-import { ShoppingMalls } from '@/types/common.type';
+import { MallCode } from '@/shared/types/mallCode';
+import { loadMallNameResolver } from '@/features/orderExcelForm/server/mallNameResolver';
 import { OrderDateType, OrderSearchKey, OrderStatusTypes } from '@/features/order/types/order.types';
 import { toOrder } from '@/features/order/util/orderRecord';
 import { orderListRequestSchema } from '@/features/order/util/orderRequestSchema';
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
     const dateCol = DATE_COLUMN[dateType];
     conditions.push(gte(dateCol, start), lt(dateCol, endExclusive));
 
-    if (mallCode !== 'ALL') conditions.push(eq(orders.mallCode, mallCode as ShoppingMalls));
+    if (mallCode !== 'ALL') conditions.push(eq(orders.mallCode, mallCode as MallCode));
     if (mallId !== 'ALL') conditions.push(eq(orders.mallId, mallId));
     // 옛 MSW는 이 조건을 무시했다 — 택배사를 골라도 걸러지지 않았다.
     if (deliveryCompany !== 'ALL') conditions.push(eq(orders.deliveryCompany, deliveryCompany));
@@ -71,8 +72,15 @@ export async function POST(req: NextRequest) {
       .limit(pageSize)
       .offset((page - 1) * pageSize);
 
+    const mallName = await loadMallNameResolver(session.ownerId);
     const totalPages = Math.ceil(total / pageSize) || 1;
-    return NextResponse.json({ orders: rows.map(toOrder), total, page, pageSize, totalPages });
+    return NextResponse.json({
+      orders: rows.map((row) => ({ ...toOrder(row), mallName: mallName(row.mallCode) })),
+      total,
+      page,
+      pageSize,
+      totalPages,
+    });
   } catch (error) {
     console.error('주문 목록 조회 중 에러:', error);
     return serverErrorResponse();

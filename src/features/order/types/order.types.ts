@@ -1,4 +1,4 @@
-import { ShoppingMalls } from '@/types/common.type';
+import { MallCode } from '@/shared/types/mallCode';
 import { DeliveryTypeId } from '@/shared/constant/delivery.constant';
 import { BulkFailure } from '@/shared/utils/bulkResultAlert';
 
@@ -6,7 +6,7 @@ export interface OrderSearchType {
   dateType: string;
   startDate: string;
   endDate: string;
-  mallCode: ShoppingMalls | 'ALL';
+  mallCode: MallCode | 'ALL';
   mallId: string;
   deliveryCompany: string;
   orderStatus: string;
@@ -77,7 +77,7 @@ export interface Order {
   orderStatus: OrderStatusTypes;
   paymentDate: string;
   orderCollectionDate: string;
-  mallCode: ShoppingMalls;
+  mallCode: MallCode; // 고정 몰 또는 엑셀폼 몰(XL_) — 화면 표시명은 서버가 mallName으로 준다
   mallId: string;
   shopProductId: string;
   orderProductName: string;
@@ -109,7 +109,10 @@ export interface Order {
   ownerId: string;
 }
 
-export interface OrderDetail extends Order {
+/** 목록·상세 응답. mallName은 서버가 채운 쇼핑몰 표시명이다(고정 몰·엑셀폼 몰 공통) — 화면은 코드로 이름을 찾지 않는다. */
+export type OrderView = Order & { mallName: string };
+
+export interface OrderDetail extends OrderView {
   claim?: OrderClaim;
 }
 

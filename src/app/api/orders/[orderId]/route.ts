@@ -17,7 +17,9 @@ import { clearMallSyncColumns, recordMallSyncFailures } from '@/features/order/s
 import { MallSyncAction } from '@/features/order/types/order.types';
 import { toSyncTarget } from '@/features/order/util/orderBulkStatus';
 import { formatDetailConfirmRejection } from '@/features/order/util/orderMallSync';
-import { toOrder } from '@/features/order/util/orderRecord';
+import { OrderRow, toOrder } from '@/features/order/util/orderRecord';
+import { loadMallNameResolver } from '@/features/orderExcelForm/server/mallNameResolver';
+import { OrderView } from '@/features/order/types/order.types';
 import { findOrderStatusChangeViolation } from '@/features/order/util/orderStatusRule';
 import {
   buildOrderUpdate,
@@ -31,6 +33,12 @@ export const maxDuration = 60;
 
 type Context = { params: Promise<{ orderId: string }> };
 
+/** 상세·저장 응답. 몰 표시명은 서버가 채운다(엑셀폼 몰 이름은 폼에서 찾는다). */
+const toOrderView = async (row: OrderRow, ownerId: string): Promise<OrderView> => ({
+  ...toOrder(row),
+  mallName: (await loadMallNameResolver(ownerId))(row.mallCode),
+});
+
 export async function GET(req: NextRequest, { params }: Context) {
   const session = await requireSession(req);
   if (session instanceof NextResponse) return session;
@@ -39,7 +47,7 @@ export async function GET(req: NextRequest, { params }: Context) {
   try {
     const row = await findOwnedOrder(orderId, session.ownerId);
     if (!row) return orderNotFoundResponse();
-    return NextResponse.json(toOrder(row));
+    return NextResponse.json(await toOrderView(row, session.ownerId));
   } catch (error) {
     console.error('주문 조회 중 에러:', error);
     return serverErrorResponse();
@@ -78,7 +86,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
       update,
       claim ? { current: claim.handlerNote, next: nextNote } : undefined,
     );
-    if (changedFields.length === 0) return NextResponse.json(toOrder(current));
+    if (changedFields.length === 0) return NextResponse.json(await toOrderView(current, session.ownerId));
 
     const actor = await loadOrderActor(session);
 
@@ -128,7 +136,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     await db.batch(queries as [BatchItem<'pg'>, ...BatchItem<'pg'>[]]);
 
     const saved = await findOwnedOrder(orderId, session.ownerId);
-    return saved ? NextResponse.json(toOrder(saved)) : orderNotFoundResponse();
+    return saved ? NextResponse.json(await toOrderView(saved, session.ownerId)) : orderNotFoundResponse();
   } catch (error) {
     console.error('주문 저장 중 에러:', error);
     return serverErrorResponse();
