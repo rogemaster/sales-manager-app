@@ -5,6 +5,7 @@ import { ExcelTemplateInfo, UploadResult } from '@/types/excel.type';
 import { ChangeEvent } from 'react';
 import { validateExcelData } from '@/components/excel/utils/validate';
 import { exceedsMaxRows, readSheetRows } from '@/components/excel/utils/sheetRows';
+import { decodeCsvBytes } from '@/components/excel/utils/csvText';
 
 export async function processExcelUpload(
   event: ChangeEvent<HTMLInputElement>,
@@ -49,8 +50,11 @@ export async function processExcelUpload(
 
   try {
     const arrayBuffer = await file.arrayBuffer();
-    const data = new Uint8Array(arrayBuffer);
-    const workbook = XLSX.read(data, { type: 'array' });
+    // CSV는 글자로 먼저 푼다 — 바이트를 그대로 넘기면 BOM 없는 UTF-8·CP949 한글 제목이 깨진다(csvText.ts).
+    const workbook =
+      ext === 'csv'
+        ? XLSX.read(decodeCsvBytes(arrayBuffer), { type: 'string' })
+        : XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' });
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
 

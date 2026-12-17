@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { ExcelTemplateInfo, UploadErrorCode } from '@/types/excel.type';
 import { excelUploadErrorCodeToMessage } from '@/components/excel/message';
 import { readSheetRows } from '@/components/excel/utils/sheetRows';
+import { decodeCsvBytes } from '@/components/excel/utils/csvText';
 import { normalizeHeader } from './formHeaders';
 
 const ALLOWED_EXTS = new Set(['xlsx', 'xls', 'csv']);
@@ -27,8 +28,8 @@ const openFirstSheet = async (file: File): Promise<{ ok: true; sheet: XLSX.WorkS
     ext === 'csv'
       ? // CSV는 글자 그대로 읽는다. 값 변환을 켜면 SheetJS가 '2026-12-08 14:30'을 브라우저 시간대의 날짜 일련번호로
         // 바꾸는데, 1899년 한국 표준시(+8:27:52) 차이가 섞여 결제일이 1분·9시간씩 밀린다. 바이트로 넘기면 BOM 없는
-        // UTF-8 한글 제목이 깨지므로 먼저 UTF-8로 풀어 넘긴다(TextDecoder가 BOM을 떼어 낸다).
-        XLSX.read(new TextDecoder('utf-8').decode(await file.arrayBuffer()), { type: 'string', raw: true })
+        // UTF-8·CP949 한글 제목이 깨지므로 먼저 글자로 풀어 넘긴다(decodeCsvBytes).
+        XLSX.read(decodeCsvBytes(await file.arrayBuffer()), { type: 'string', raw: true })
       : XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   return sheet ? { ok: true, sheet } : fail('PROCESSING_ERROR');
