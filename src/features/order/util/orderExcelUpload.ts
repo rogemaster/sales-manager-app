@@ -37,13 +37,14 @@ export interface OrderBulkRowError {
 
 export const ORDER_EXCEL_FORM_INACTIVE_MESSAGE = '사용안함 상태의 엑셀폼으로는 업로드할 수 없습니다.';
 
-/** 업로드 대상 폼 → 주문에 넣을 쇼핑몰 코드. 기본 양식은 DB 행이 없어 form이 null이다. */
+/** 등록 대상 폼 → 주문에 넣을 쇼핑몰 코드. 기본 양식은 DB 행이 없어 form이 null이다. 엑셀 등록과 직접 등록이 같이 쓴다. */
 export const resolveUploadForm = (
   formId: string,
   form: { mallCode: MallCode; isActive: boolean } | null,
+  inactiveMessage: string = ORDER_EXCEL_FORM_INACTIVE_MESSAGE,
 ): { ok: true; mallCode: MallCode } | { ok: false; status: 400 | 404; error: string } => {
   if (formId === DEFAULT_EXCEL_FORM_ID) return { ok: true, mallCode: DEFAULT_EXCEL_MALL_CODE };
   if (!form) return { ok: false, status: 404, error: ORDER_EXCEL_FORM_NOT_FOUND_MESSAGE };
-  if (!form.isActive) return { ok: false, status: 400, error: ORDER_EXCEL_FORM_INACTIVE_MESSAGE };
+  if (!form.isActive) return { ok: false, status: 400, error: inactiveMessage };
   return { ok: true, mallCode: form.mallCode };
 };

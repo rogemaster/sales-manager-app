@@ -5,6 +5,7 @@ import {
   OrderExcelRowInput,
   parseExcelPaymentDate,
   validateOrderExcelRow,
+  validateOrderRowFields,
 } from './orderExcelRow';
 
 const validRow: OrderExcelRowInput = {
@@ -115,4 +116,30 @@ describe('final review fixes', () => {
     expect(errorsOf({ ...validRow, shopOrderNumber: '2.02612E+11' })).toEqual([
       expect.stringContaining('쇼핑몰주문번호: 지수 표기'),
     ]));
+});
+
+describe('validateOrderRowFields', () => {
+  it('returns field errors with key, label and reason', () => {
+    const result = validateOrderRowFields({ ...validRow, orderName: '' });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.fieldErrors).toContainEqual({ key: 'orderName', label: '주문자명', reason: '값이 비어 있습니다.' });
+  });
+
+  it('returns the same values as validateOrderExcelRow for a valid row', () => {
+    const fields = validateOrderRowFields(validRow);
+    const excel = validateOrderExcelRow(validRow);
+    expect(fields.ok).toBe(true);
+    if (!fields.ok || !excel.ok) return;
+    expect(fields.values).toEqual(excel.values);
+  });
+
+  it('keeps validateOrderExcelRow errors as "<label>: <reason>" strings', () => {
+    const row = { ...validRow, orderName: '', orderPhoneNumber: '123', orderDeliveryType: 'FREE' };
+    const fields = validateOrderRowFields(row);
+    expect(fields.ok).toBe(false);
+    if (fields.ok) return;
+    expect(errorsOf(row)).toEqual(fields.fieldErrors.map((e) => `${e.label}: ${e.reason}`));
+    expect(errorsOf(row)).toHaveLength(3);
+  });
 });

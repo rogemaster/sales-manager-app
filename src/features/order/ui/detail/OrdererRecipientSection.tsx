@@ -3,9 +3,8 @@
 import { useFormContext } from 'react-hook-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { OrderDetail } from '../../types/order.types';
-import { useDaumPostcode } from '@/hooks/useDaumPostcode';
+import { PostcodeSearchButton } from '@/components/common/PostcodeSearchButton';
 import { phoneNumberFormatter } from '@/utils/numberGenerator';
 import { Field } from './Field';
 
@@ -16,16 +15,6 @@ type Props = {
 
 export const OrdererRecipientSection = ({ order, isEditMode }: Props) => {
   const { register, setValue } = useFormContext<OrderDetail>();
-
-  const { openPostcode: openOrdererPostcode } = useDaumPostcode(({ zipCode, address }) => {
-    setValue('orderZipCode', zipCode);
-    setValue('orderAddress', address);
-  });
-
-  const { openPostcode: openPayeePostcode } = useDaumPostcode(({ zipCode, address }) => {
-    setValue('payeeZipCode', zipCode);
-    setValue('payeeAddress', address);
-  });
 
   return (
     <div className="grid grid-cols-2 gap-6">
@@ -56,9 +45,13 @@ export const OrdererRecipientSection = ({ order, isEditMode }: Props) => {
             {isEditMode ? (
               <div className="flex gap-2">
                 <Input {...register('orderZipCode')} readOnly className="flex-1" />
-                <Button type="button" variant="outline" size="sm" onClick={openOrdererPostcode}>
-                  주소검색
-                </Button>
+                <PostcodeSearchButton
+                  size="sm"
+                  onComplete={({ zipCode, address }) => {
+                    setValue('orderZipCode', zipCode);
+                    setValue('orderAddress', address);
+                  }}
+                />
               </div>
             ) : (
               <p className="text-sm font-medium">{order.orderZipCode}</p>
@@ -108,9 +101,13 @@ export const OrdererRecipientSection = ({ order, isEditMode }: Props) => {
             {isEditMode ? (
               <div className="flex gap-2">
                 <Input {...register('payeeZipCode')} readOnly className="flex-1" />
-                <Button type="button" variant="outline" size="sm" onClick={openPayeePostcode}>
-                  주소검색
-                </Button>
+                <PostcodeSearchButton
+                  size="sm"
+                  onComplete={({ zipCode, address }) => {
+                    setValue('payeeZipCode', zipCode);
+                    setValue('payeeAddress', address);
+                  }}
+                />
               </div>
             ) : (
               <p className="text-sm font-medium">{order.payeeZipCode}</p>

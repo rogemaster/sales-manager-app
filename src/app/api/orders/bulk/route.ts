@@ -15,6 +15,7 @@ import {
   validateOrderExcelRow,
 } from '@/features/orderExcelForm/util/orderExcelRow';
 import { OrderBulkRowError, orderBulkRequestSchema, resolveUploadForm } from '@/features/order/util/orderExcelUpload';
+import { buildManualOrderInsert } from '@/features/order/util/orderCreate';
 
 const SHOP_ORDER_RACE_MESSAGE = '같은 쇼핑몰주문번호가 동시에 등록되었습니다. 다시 업로드해주세요.';
 
@@ -73,17 +74,15 @@ export async function POST(req: NextRequest) {
     // 다중 행 insert는 한 문장이라 원자적이다(neon-http에는 db.transaction()이 없다).
     const now = new Date();
     await db.insert(orders).values(
-      prepared.map((values) => ({
-        ...values,
-        orderNumber: generatorOrderCode(),
-        ownerId: session.ownerId,
-        mallCode: target.mallCode,
-        // 엑셀 주문에는 몰 계정이 없다 — 쇼핑몰ID는 업로드한 사용자의 로그인 ID(이메일)다(2026-12-08 사용자).
-        mallId: session.email,
-        orderStatus: 'NEW_ORDER' as const,
-        collectedAt: now,
-        shoppingAccountId: null,
-      })),
+      prepared.map((values) =>
+        buildManualOrderInsert(values, {
+          orderNumber: generatorOrderCode(),
+          ownerId: session.ownerId,
+          mallCode: target.mallCode,
+          email: session.email,
+          now,
+        }),
+      ),
     );
 
     return NextResponse.json({ count: prepared.length });

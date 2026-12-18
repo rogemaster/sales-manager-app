@@ -126,20 +126,39 @@ const checkField = (field: OrderExcelField, raw: string | number | null | undefi
   }
 };
 
-/** 행의 모든 오류를 모은다 — 사용자가 파일을 한 번에 고칠 수 있게(오류 목록 전부 표시, 사용자). 메시지는 '<라벨>: <사유>'. */
-export const validateOrderExcelRow = (
+/** 필드 하나의 오류. 주문 직접 등록 화면이 key로 입력칸 옆에 표시한다. */
+export interface OrderFieldError {
+  key: OrderExcelFieldKey;
+  label: string;
+  reason: string;
+}
+
+/** 행의 모든 오류를 필드별로 모은다. 엑셀 등록과 주문 직접 등록이 같은 규칙을 쓰도록 검증은 이 함수 하나다. */
+export const validateOrderRowFields = (
   row: OrderExcelRowInput,
-): { ok: true; values: OrderExcelRowValues } | { ok: false; errors: string[] } => {
+): { ok: true; values: OrderExcelRowValues } | { ok: false; fieldErrors: OrderFieldError[] } => {
   const values: Record<string, unknown> = {};
-  const errors: string[] = [];
+  const fieldErrors: OrderFieldError[] = [];
 
   for (const field of ORDER_EXCEL_FIELDS) {
     const result = checkField(field, row[field.key]);
     if (result.ok) values[field.key] = result.value;
-    else errors.push(`${field.label}: ${result.reason}`);
+    else fieldErrors.push({ key: field.key, label: field.label, reason: result.reason });
   }
 
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, values: values as unknown as OrderExcelRowValues };
+  return fieldErrors.length > 0
+    ? { ok: false, fieldErrors }
+    : { ok: true, values: values as unknown as OrderExcelRowValues };
+};
+
+/** 행의 모든 오류를 모은다 — 사용자가 파일을 한 번에 고칠 수 있게(오류 목록 전부 표시, 사용자). 메시지는 '<라벨>: <사유>'. */
+export const validateOrderExcelRow = (
+  row: OrderExcelRowInput,
+): { ok: true; values: OrderExcelRowValues } | { ok: false; errors: string[] } => {
+  const result = validateOrderRowFields(row);
+  return result.ok
+    ? result
+    : { ok: false, errors: result.fieldErrors.map(({ label, reason }) => `${label}: ${reason}`) };
 };
 
 /**

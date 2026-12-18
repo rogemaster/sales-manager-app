@@ -22,7 +22,7 @@ const FILTER_SCOPES = {
   shoppingAccount: under('/shopping/accounts'),
   shoppingSetting: under('/shopping/settings'),
   mallLinkedProduct: under('/shopping/linked-products'),
-  order: listWithDetail('/order/list', '/order', ['list', 'collect', 'create']),
+  order: listWithDetail('/order/list', '/order', ['list', 'collect', 'create', 'register']),
   orderCollect: under('/order/collect'),
   orderExcelForm: under('/order/create'),
   account: under('/account/user'),
