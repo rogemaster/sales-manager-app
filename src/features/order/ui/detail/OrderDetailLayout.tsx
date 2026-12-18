@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
 import { FormProvider, useForm } from 'react-hook-form';
-import Script from 'next/script';
 import { Button } from '@/components/ui/button';
 import { useAlert } from '@/hooks/useAlert';
 import { workspaceOwnerIdAtom } from '@/features/auth/store/auth.store';
@@ -111,7 +110,6 @@ export const OrderDetailLayout = ({ orderId }: Props) => {
 
   return (
     <>
-      <Script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js" />
       <FormProvider {...form}>
         <form onSubmit={handleSave} className="space-y-6">
           <div className="flex items-start justify-between">

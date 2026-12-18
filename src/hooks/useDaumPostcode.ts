@@ -13,7 +13,7 @@ declare global {
   }
 }
 
-interface PostcodeResult {
+export interface PostcodeResult {
   zipCode: string;
   address: string;
 }
