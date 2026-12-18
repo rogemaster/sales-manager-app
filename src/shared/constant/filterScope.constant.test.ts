@@ -23,7 +23,7 @@ const OUT_OF_SCOPE: Record<FilterScopeId, string[]> = {
   shoppingAccount: ['/shopping/accounts-old', '/shopping/settings', '/home'],
   shoppingSetting: ['/shopping/accounts', '/home'],
   mallLinkedProduct: ['/shopping/register', '/shopping/settings'],
-  order: ['/order/collect', '/order/create', '/order', '/order/list/extra', '/home'],
+  order: ['/order/collect', '/order/create', '/order/register', '/order', '/order/list/extra', '/home'],
   orderCollect: ['/order/list', '/order/order_1'],
   orderExcelForm: ['/order/list', '/order/collect', '/order/create-other'],
   account: ['/account', '/profile/edit', '/home'],
@@ -50,6 +50,7 @@ describe('getFilterScopesToReset', () => {
   it('메뉴를 벗어나면 벗어난 메뉴만 초기화한다', () => {
     expect(getFilterScopesToReset('/order/list', '/products/list')).toEqual(['order']);
     expect(getFilterScopesToReset('/order/order_1', '/order/collect')).toEqual(['order']);
+    expect(getFilterScopesToReset('/order/list', '/order/register')).toEqual(['order']);
     expect(getFilterScopesToReset('/products/prod_1', '/products/create')).toEqual(['products']);
   });
 
