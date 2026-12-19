@@ -6,11 +6,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { mallCodeAtom, mallIdAtom } from '@/features/order/store/invoice.store';
 import { SHOPPING_MALL_OPTIONS } from '@/shared/constant/shoppingMall.constant';
-import { isExcelMallCode, MallCode } from '@/shared/types/mallCode';
+import { MallCode } from '@/shared/types/mallCode';
 import { useGetOrderMallOptions } from '@/features/order/api/useGetOrderMallOptions';
-import { useGetShoppingAccountsByMall } from '@/features/shoppingAccount/api/useGetShoppingAccountsByMall';
+import { useMallIdFilterOptions } from '@/features/order/hook/useMallIdFilterOptions';
 import { ALL_FILTER_OPTION } from '@/shared/constant/filter.constant';
-import { FilterOption, ShoppingMalls } from '@/types/common.type';
+import { FilterOption } from '@/types/common.type';
 
 export const InvoiceMallFilter = () => {
   const [mallCode, setMallCode] = useAtom(mallCodeAtom);
@@ -23,15 +23,7 @@ export const InvoiceMallFilter = () => {
     [mallData],
   );
 
-  // 선택한 쇼핑몰에 등록된 활성 계정의 ID(2026-12-19 사용자 결정). 엑셀폼 몰은 계정이 없고
-  // 계정 API가 엑셀 코드를 400으로 거절하므로 요청하지 않는다.
-  const accountMallCode: ShoppingMalls | 'ALL' =
-    mallCode === 'ALL' || isExcelMallCode(mallCode) ? 'ALL' : (mallCode as ShoppingMalls);
-  const { data: accounts } = useGetShoppingAccountsByMall(accountMallCode);
-  const accountOptions = useMemo<FilterOption[]>(() => {
-    const ids = accountMallCode === 'ALL' ? [] : [...new Set((accounts ?? []).map((account) => account.mallId))];
-    return [ALL_FILTER_OPTION, ...ids.map((id) => ({ id, name: id }))];
-  }, [accountMallCode, accounts]);
+  const accountOptions = useMallIdFilterOptions(mallCode);
 
   const handleMallChange = (value: string) => {
     setMallCode(value as MallCode | 'ALL');
