@@ -63,6 +63,10 @@ export const GLOBAL_SIDEBAR_MENU: MenuInterface[] = [
         url: '/order/list',
       },
       {
+        title: '송장등록',
+        url: '/order/invoice',
+      },
+      {
         title: '주문 직접 등록',
         url: '/order/register',
       },

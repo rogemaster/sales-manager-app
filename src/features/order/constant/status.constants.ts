@@ -98,3 +98,10 @@ export const ORDER_SEARCH_TYPE: { id: OrderSearchKey; name: string }[] = [
   { id: 'orderNumber', name: '주문번호' },
   { id: 'shopOrderNumber', name: '쇼핑몰 주문번호' },
 ];
+
+// 송장등록 화면(/order/invoice) — 대상 주문이 발주확인·송장등록뿐이라 송장전송완료일 기준은 뺀다.
+export const INVOICE_DATE_TYPE = ORDER_DATE_TYPE.filter(({ id }) => id !== 'invoiceSentAt');
+
+export const INVOICE_STATUS_FILTER: OrderStatus[] = ORDER_STATUS.filter(
+  ({ id }) => id === 'CONFIRMED_ORDER' || id === 'INVOICE_REGISTER',
+);

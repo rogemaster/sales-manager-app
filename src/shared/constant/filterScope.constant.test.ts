@@ -14,6 +14,7 @@ const IN_SCOPE: Record<FilterScopeId, string[]> = {
   order: ['/order/list', '/order/order_1a2b3c4d'],
   orderCollect: ['/order/collect'],
   orderExcelForm: ['/order/create'],
+  orderInvoice: ['/order/invoice'],
   account: ['/account/user', '/account/user/create'],
 };
 
@@ -23,9 +24,18 @@ const OUT_OF_SCOPE: Record<FilterScopeId, string[]> = {
   shoppingAccount: ['/shopping/accounts-old', '/shopping/settings', '/home'],
   shoppingSetting: ['/shopping/accounts', '/home'],
   mallLinkedProduct: ['/shopping/register', '/shopping/settings'],
-  order: ['/order/collect', '/order/create', '/order/register', '/order', '/order/list/extra', '/home'],
+  order: [
+    '/order/collect',
+    '/order/create',
+    '/order/register',
+    '/order/invoice',
+    '/order',
+    '/order/list/extra',
+    '/home',
+  ],
   orderCollect: ['/order/list', '/order/order_1'],
   orderExcelForm: ['/order/list', '/order/collect', '/order/create-other'],
+  orderInvoice: ['/order/list', '/order/order_1', '/order/invoice-other'],
   account: ['/account', '/profile/edit', '/home'],
 };
 
@@ -51,6 +61,8 @@ describe('getFilterScopesToReset', () => {
     expect(getFilterScopesToReset('/order/list', '/products/list')).toEqual(['order']);
     expect(getFilterScopesToReset('/order/order_1', '/order/collect')).toEqual(['order']);
     expect(getFilterScopesToReset('/order/list', '/order/register')).toEqual(['order']);
+    expect(getFilterScopesToReset('/order/list', '/order/invoice')).toEqual(['order']);
+    expect(getFilterScopesToReset('/order/invoice', '/order/list')).toEqual(['orderInvoice']);
     expect(getFilterScopesToReset('/products/prod_1', '/products/create')).toEqual(['products']);
   });
 

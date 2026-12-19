@@ -145,3 +145,30 @@ export interface BulkOrderStatusResult {
   successCount: number;
   failures: BulkFailure[];
 }
+
+/** 송장등록 화면 검색 필터. 택배사 필터는 없다(입력 대상이라). */
+export type InvoiceSearchType = Omit<OrderSearchType, 'deliveryCompany'>;
+
+/** POST /api/orders/invoice/list 행 — 송장 입력에 필요한 축약 컬럼만. */
+export interface InvoiceTargetOrder {
+  orderNumber: string;
+  shopOrderNumber: string;
+  mallCode: MallCode;
+  mallName: string;
+  mallId: string;
+  orderProductName: string;
+  payeeName: string;
+  orderStatus: OrderStatusTypes;
+  deliveryCompany: string | null;
+  invoiceNumber: string | null;
+  mallSyncAction: MallSyncAction | null;
+  mallSyncError: string | null;
+}
+
+export interface InvoiceTargetOrderList {
+  orders: InvoiceTargetOrder[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}

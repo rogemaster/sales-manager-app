@@ -9,6 +9,7 @@ import { resetFilterAtom as resetLinkedProductFilterAtom } from '@/features/mall
 import { resetFilterAtom as resetMallRegistrationFilterAtom } from '@/features/mallRegistration/store/search.store';
 import { resetFilterAtom as resetCollectFilterAtom } from '@/features/order/store/collect.store';
 import { resetFilterAtom as resetOrderFilterAtom } from '@/features/order/store/search.store';
+import { resetFilterAtom as resetOrderInvoiceFilterAtom } from '@/features/order/store/invoice.store';
 import { resetFilterAtom as resetProductFilterAtom } from '@/features/products/store/search.store';
 import { resetFilterAtom as resetAccountFilterAtom } from '@/features/shoppingAccount/store/search.store';
 import { resetFilterAtom as resetSettingFilterAtom } from '@/features/shoppingSetting/store/search.store';
@@ -24,6 +25,7 @@ const RESET_ATOMS: Record<FilterScopeId, WritableAtom<null, [], void>> = {
   order: resetOrderFilterAtom,
   orderCollect: resetCollectFilterAtom,
   orderExcelForm: resetOrderExcelFormFilterAtom,
+  orderInvoice: resetOrderInvoiceFilterAtom,
   account: resetUserFilterAtom,
 };
 

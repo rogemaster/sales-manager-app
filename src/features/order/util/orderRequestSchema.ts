@@ -12,7 +12,15 @@ import {
 import { isExcelMallCode } from '@/shared/types/mallCode';
 import { bulkIdsRequestSchema } from '@/shared/utils/bulkRequest';
 import { maxLengthMessage, TEXT_LIMITS } from '@/shared/utils/textLimit';
-import { ORDER_DATE_TYPE, ORDER_SEARCH_TYPE, ORDER_STATUS, ORDER_STATUS_CODES } from '../constant/status.constants';
+import {
+  INVOICE_DATE_TYPE,
+  INVOICE_STATUS_FILTER,
+  ORDER_DATE_TYPE,
+  ORDER_SEARCH_TYPE,
+  ORDER_STATUS,
+  ORDER_STATUS_CODES,
+} from '../constant/status.constants';
+import { ORDER_INVOICE_SAVE_MAX_ROWS } from './orderInvoiceWrite';
 import { INVALID_ORDER_STATUS_MESSAGE } from './orderStatusRule';
 
 const withAll = (options: { id: string }[]) => [ALL_FILTER_OPTION.id, ...options.map(({ id }) => id)];
@@ -38,6 +46,23 @@ export const orderListRequestSchema = z.object({
     searchValue: filterTextSchema(TEXT_LIMITS.search),
   }),
   ...listPageFields,
+});
+
+/** POST /api/orders/invoice/list 요청. 주문목록과 같은 필터에서 택배사를 빼고, 날짜 기준·상태를 송장 대상으로 좁힌다. */
+export const orderInvoiceListRequestSchema = z.object({
+  filters: orderListRequestSchema.shape.filters.omit({ deliveryCompany: true }).extend({
+    dateType: filterCodeSchema(INVOICE_DATE_TYPE.map(({ id }) => id)),
+    orderStatus: filterCodeSchema(withAll(INVOICE_STATUS_FILTER)),
+  }),
+  ...listPageFields,
+});
+
+/** POST /api/orders/invoice 요청. 모양만 본다 — 필드 규칙은 planInvoiceSave 하나가 맡는다(msw-rules.md). */
+export const orderInvoiceSaveRequestSchema = z.object({
+  rows: z
+    .array(z.object({ orderNumber: z.string(), deliveryCompany: z.string(), invoiceNumber: z.string() }))
+    .min(1)
+    .max(ORDER_INVOICE_SAVE_MAX_ROWS),
 });
 
 /** POST /api/orders/status 요청. ids 누락은 400이다 — 0건으로 답하면 "대상 없음" 거짓 안내가 뜬다(msw-rules.md). */

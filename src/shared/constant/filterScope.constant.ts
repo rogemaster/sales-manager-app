@@ -22,9 +22,10 @@ const FILTER_SCOPES = {
   shoppingAccount: under('/shopping/accounts'),
   shoppingSetting: under('/shopping/settings'),
   mallLinkedProduct: under('/shopping/linked-products'),
-  order: listWithDetail('/order/list', '/order', ['list', 'collect', 'create', 'register']),
+  order: listWithDetail('/order/list', '/order', ['list', 'collect', 'create', 'register', 'invoice']),
   orderCollect: under('/order/collect'),
   orderExcelForm: under('/order/create'),
+  orderInvoice: under('/order/invoice'),
   account: under('/account/user'),
 } satisfies Record<string, (path: string) => boolean>;
 

@@ -1,33 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, gte, ilike, lt, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { orders } from '@/db/schema';
 import { requireSession } from '@/shared/utils/apiAuth';
-import { toKstDateRange } from '@/shared/utils/date';
 import { parseRequestBody } from '@/shared/utils/requestBody';
 import { serverErrorResponse } from '@/shared/utils/serverError';
-import { MallCode } from '@/shared/types/mallCode';
 import { loadMallNameResolver } from '@/features/orderExcelForm/server/mallNameResolver';
-import { OrderDateType, OrderSearchKey, OrderStatusTypes } from '@/features/order/types/order.types';
+import { OrderStatusTypes } from '@/features/order/types/order.types';
 import { toOrder } from '@/features/order/util/orderRecord';
 import { orderListRequestSchema } from '@/features/order/util/orderRequestSchema';
-import { escapeLikePattern } from '@/shared/utils/likePattern';
-
-const DATE_COLUMN: Record<OrderDateType, AnyPgColumn> = {
-  orderCollectionDate: orders.collectedAt,
-  paymentDate: orders.paymentDate,
-  invoiceRegisteredAt: orders.invoiceRegisteredAt,
-  invoiceSentAt: orders.invoiceSentAt,
-};
-
-const SEARCH_COLUMN: Record<OrderSearchKey, AnyPgColumn> = {
-  orderName: orders.orderName,
-  payeeName: orders.payeeName,
-  orderProductName: orders.orderProductName,
-  orderNumber: orders.orderNumber,
-  shopOrderNumber: orders.shopOrderNumber,
-};
+import { buildOrderFilterConditions } from '@/features/order/server/orderListConditions';
 
 export async function POST(req: NextRequest) {
   const session = await requireSession(req);
@@ -39,22 +21,11 @@ export async function POST(req: NextRequest) {
 
   try {
     const { page, pageSize } = body;
-    const { dateType, startDate, endDate, mallCode, mallId, deliveryCompany, orderStatus, searchType, searchValue } =
-      body.filters;
-
-    const conditions = [eq(orders.ownerId, session.ownerId)];
-
-    // 송장 날짜가 null인 주문은 그 기준 검색에 나오지 않는다 — 아직 송장을 등록·전송하지 않은 주문이다.
-    const { start, endExclusive } = toKstDateRange(startDate, endDate);
-    const dateCol = DATE_COLUMN[dateType];
-    conditions.push(gte(dateCol, start), lt(dateCol, endExclusive));
-
-    if (mallCode !== 'ALL') conditions.push(eq(orders.mallCode, mallCode as MallCode));
-    if (mallId !== 'ALL') conditions.push(eq(orders.mallId, mallId));
+    const { deliveryCompany, orderStatus } = body.filters;
+    const conditions = buildOrderFilterConditions(session.ownerId, body.filters);
     // 옛 MSW는 이 조건을 무시했다 — 택배사를 골라도 걸러지지 않았다.
     if (deliveryCompany !== 'ALL') conditions.push(eq(orders.deliveryCompany, deliveryCompany));
     if (orderStatus !== 'ALL') conditions.push(eq(orders.orderStatus, orderStatus as OrderStatusTypes));
-    if (searchValue) conditions.push(ilike(SEARCH_COLUMN[searchType], `%${escapeLikePattern(searchValue)}%`));
 
     const where = and(...conditions);
 
