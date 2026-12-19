@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { orderCommentRequestSchema, orderListRequestSchema, orderStatusBulkRequestSchema } from './orderRequestSchema';
+import {
+  orderCommentRequestSchema,
+  orderInvoiceListRequestSchema,
+  orderInvoiceSaveRequestSchema,
+  orderListRequestSchema,
+  orderStatusBulkRequestSchema,
+} from './orderRequestSchema';
 
 const filters = {
   dateType: 'orderCollectionDate',
@@ -64,5 +70,37 @@ describe('orderCommentRequestSchema', () => {
   it('공백뿐인 코멘트는 거절한다', () => {
     expect(orderCommentRequestSchema.safeParse({ content: '   ' }).success).toBe(false);
     expect(orderCommentRequestSchema.parse({ content: ' 확인 ' }).content).toBe('확인');
+  });
+});
+
+describe('orderInvoiceListRequestSchema', () => {
+  const invoiceFilters = Object.fromEntries(Object.entries(filters).filter(([key]) => key !== 'deliveryCompany'));
+  const parse = (patch: Record<string, string>) =>
+    orderInvoiceListRequestSchema.safeParse({ filters: { ...invoiceFilters, ...patch }, page: 1 }).success;
+
+  it.each(['ALL', 'CONFIRMED_ORDER', 'INVOICE_REGISTER'])('주문상태 %s를 받는다', (orderStatus) => {
+    expect(parse({ orderStatus })).toBe(true);
+  });
+
+  it.each(['INVOICE_COMPLETE', 'NEW_ORDER'])('송장 화면 대상이 아닌 상태 %s는 거절한다', (orderStatus) => {
+    expect(parse({ orderStatus })).toBe(false);
+  });
+
+  it('송장전송완료일 기준은 거절한다 — 대상 주문에 그 날짜가 없다', () => {
+    expect(parse({ dateType: 'invoiceSentAt' })).toBe(false);
+  });
+});
+
+describe('orderInvoiceSaveRequestSchema', () => {
+  const row = { orderNumber: 'A', deliveryCompany: 'CJ', invoiceNumber: '123' };
+
+  it('빈 행 목록과 101행은 거절하고 1행은 받는다', () => {
+    expect(orderInvoiceSaveRequestSchema.safeParse({ rows: [] }).success).toBe(false);
+    expect(orderInvoiceSaveRequestSchema.safeParse({ rows: Array(101).fill(row) }).success).toBe(false);
+    expect(orderInvoiceSaveRequestSchema.safeParse({ rows: [row] }).success).toBe(true);
+  });
+
+  it('송장번호가 글자가 아니면 거절한다', () => {
+    expect(orderInvoiceSaveRequestSchema.safeParse({ rows: [{ ...row, invoiceNumber: 123 }] }).success).toBe(false);
   });
 });

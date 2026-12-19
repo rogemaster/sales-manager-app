@@ -16,7 +16,7 @@ import { OrderRow } from './orderRecord';
 
 export const ORDER_INVOICE_COMPANY_REQUIRED_MESSAGE = '택배사를 선택해주세요.';
 export const ORDER_INVOICE_NUMBER_REQUIRED_MESSAGE = '송장번호를 입력해주세요.';
-const INVALID_DELIVERY_COMPANY_MESSAGE = '택배사가 올바르지 않습니다.';
+export const INVALID_DELIVERY_COMPANY_MESSAGE = '택배사가 올바르지 않습니다.';
 
 const requiredText = (emptyMessage: string, max: number) =>
   z
