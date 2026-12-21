@@ -44,7 +44,7 @@ export const OrdererRecipientSection = ({ order, isEditMode }: Props) => {
           <Field label="우편번호">
             {isEditMode ? (
               <div className="flex gap-2">
-                <Input {...register('orderZipCode')} readOnly className="flex-1" />
+                <Input {...register('orderZipCode')} className="flex-1" />
                 <PostcodeSearchButton
                   size="sm"
                   onComplete={({ zipCode, address }) => {
@@ -59,7 +59,7 @@ export const OrdererRecipientSection = ({ order, isEditMode }: Props) => {
           </Field>
           <Field label="주소">
             {isEditMode ? (
-              <Input {...register('orderAddress')} readOnly />
+              <Input {...register('orderAddress')} />
             ) : (
               <p className="text-sm font-medium">{order.orderAddress}</p>
             )}
@@ -100,7 +100,7 @@ export const OrdererRecipientSection = ({ order, isEditMode }: Props) => {
           <Field label="우편번호">
             {isEditMode ? (
               <div className="flex gap-2">
-                <Input {...register('payeeZipCode')} readOnly className="flex-1" />
+                <Input {...register('payeeZipCode')} className="flex-1" />
                 <PostcodeSearchButton
                   size="sm"
                   onComplete={({ zipCode, address }) => {
@@ -115,7 +115,7 @@ export const OrdererRecipientSection = ({ order, isEditMode }: Props) => {
           </Field>
           <Field label="주소">
             {isEditMode ? (
-              <Input {...register('payeeAddress')} readOnly />
+              <Input {...register('payeeAddress')} />
             ) : (
               <p className="text-sm font-medium">{order.payeeAddress}</p>
             )}
