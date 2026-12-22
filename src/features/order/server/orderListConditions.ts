@@ -5,7 +5,7 @@ import { orders } from '@/db/schema';
 import { toKstDateRange } from '@/shared/utils/date';
 import { escapeLikePattern } from '@/shared/utils/likePattern';
 import { MallCode } from '@/shared/types/mallCode';
-import { OrderDateType, OrderSearchKey } from '../types/order.types';
+import { OrderDateType, OrderSearchKey, OrderStatusTypes } from '../types/order.types';
 
 const DATE_COLUMN: Record<OrderDateType, AnyPgColumn> = {
   orderCollectionDate: orders.collectedAt,
@@ -51,5 +51,20 @@ export const buildOrderFilterConditions = (ownerId: string, filters: CommonOrder
   if (searchValue) {
     conditions.push(ilike(SEARCH_COLUMN[searchType], `%${escapeLikePattern(searchValue)}%`));
   }
+  return conditions;
+};
+
+/** 주문목록 필터 전체 — 공통 조건 + 택배사·주문상태. */
+type OrderListFilters = CommonOrderFilters & { deliveryCompany: string; orderStatus: string };
+
+/**
+ * 주문목록(/api/orders/list)과 주문 엑셀 다운로드(/api/orders/export)가 같이 쓰는 조건.
+ * 한쪽만 고치면 "검색 결과 전체" 다운로드의 범위가 화면 목록과 조용히 갈라진다.
+ */
+export const buildOrderListConditions = (ownerId: string, filters: OrderListFilters): SQL[] => {
+  const conditions = buildOrderFilterConditions(ownerId, filters);
+  // 옛 MSW는 이 조건을 무시했다 — 택배사를 골라도 걸러지지 않았다.
+  if (filters.deliveryCompany !== 'ALL') conditions.push(eq(orders.deliveryCompany, filters.deliveryCompany));
+  if (filters.orderStatus !== 'ALL') conditions.push(eq(orders.orderStatus, filters.orderStatus as OrderStatusTypes));
   return conditions;
 };
