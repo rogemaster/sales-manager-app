@@ -39,6 +39,11 @@ export const generatorOrderExcelFormCode = () => {
   return `oef_${uuidv4().split('-')[0]}`;
 };
 
+// 주문 다운로드 폼 행 id
+export const generatorOrderDownloadFormCode = () => {
+  return `odf_${uuidv4().split('-')[0]}`;
+};
+
 // 쇼핑몰계정 — 서버가 채번한다(클라이언트 채번을 신뢰하지 않는다)
 export const generatorShoppingAccountCode = () => {
   return `sa_${uuidv4().split('-')[0]}`;

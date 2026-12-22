@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { maxLengthMessage, TEXT_LIMITS } from '@/shared/utils/textLimit';
+import { maxLengthMessage } from '@/shared/utils/textLimit';
+import { ORDER_EXCEL_FORM_NAME_MAX_LENGTH } from '../constant/orderExcelForm.constant';
 import { isOrderExcelFieldKey, OrderExcelFieldKey } from '../constant/orderExcelField.constant';
 import { findUnmappedRequiredFields } from './formMapping';
 import { normalizeHeader } from './formHeaders';
@@ -20,7 +21,7 @@ export const orderExcelFormWriteSchema = z
       .string({ required_error: NAME_EMPTY_MESSAGE, invalid_type_error: NAME_EMPTY_MESSAGE })
       .trim()
       .min(1, NAME_EMPTY_MESSAGE)
-      .max(TEXT_LIMITS.shortText, maxLengthMessage(TEXT_LIMITS.shortText)),
+      .max(ORDER_EXCEL_FORM_NAME_MAX_LENGTH, maxLengthMessage(ORDER_EXCEL_FORM_NAME_MAX_LENGTH)),
     headers: z
       .array(z.string({ invalid_type_error: HEADERS_INVALID_MESSAGE }), {
         required_error: HEADERS_INVALID_MESSAGE,

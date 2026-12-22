@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { orders } from '@/db/schema';
 import { requireSession } from '@/shared/utils/apiAuth';
 import { parseRequestBody } from '@/shared/utils/requestBody';
 import { serverErrorResponse } from '@/shared/utils/serverError';
 import { loadMallNameResolver } from '@/features/orderExcelForm/server/mallNameResolver';
-import { OrderStatusTypes } from '@/features/order/types/order.types';
 import { toOrder } from '@/features/order/util/orderRecord';
 import { orderListRequestSchema } from '@/features/order/util/orderRequestSchema';
-import { buildOrderFilterConditions } from '@/features/order/server/orderListConditions';
+import { buildOrderListConditions } from '@/features/order/server/orderListConditions';
 
 export async function POST(req: NextRequest) {
   const session = await requireSession(req);
@@ -21,13 +20,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const { page, pageSize } = body;
-    const { deliveryCompany, orderStatus } = body.filters;
-    const conditions = buildOrderFilterConditions(session.ownerId, body.filters);
-    // 옛 MSW는 이 조건을 무시했다 — 택배사를 골라도 걸러지지 않았다.
-    if (deliveryCompany !== 'ALL') conditions.push(eq(orders.deliveryCompany, deliveryCompany));
-    if (orderStatus !== 'ALL') conditions.push(eq(orders.orderStatus, orderStatus as OrderStatusTypes));
-
-    const where = and(...conditions);
+    // 주문 엑셀 다운로드(/api/orders/export)와 같은 조건 — 다운로드의 "검색 결과 전체"가 이 목록과 같아야 한다.
+    const where = and(...buildOrderListConditions(session.ownerId, body.filters));
 
     const [{ total }] = await db
       .select({ total: sql<number>`count(*)::int` })

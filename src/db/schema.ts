@@ -28,9 +28,14 @@ import type { OrderExcelMappings } from '@/features/orderExcelForm/types/orderEx
 import type { DeliveryTypeId } from '@/shared/constant/delivery.constant';
 import type { MallSyncAction, OrderClaimType, OrderStatusTypes } from '@/features/order/types/order.types';
 import type { CollectionResultStatus } from '@/features/order/types/collection.types';
+import type { OrderDownloadColumn } from '@/features/orderDownloadForm/types/orderDownloadForm.types';
 // drizzle-kit이 이 파일을 직접 실행하므로 값 import는 @ 별칭 없이 상대 경로로 둔다(타입 import는 지워져 무관하다).
 import { CUSTOMER_CODE_UNIQUE_INDEX } from '../lib/customerCodeUniqueViolation';
-import { ORDER_EXCEL_FORM_NAME_UNIQUE_INDEX, ORDER_SHOP_ORDER_UNIQUE_INDEX } from '../lib/uniqueViolation';
+import {
+  ORDER_DOWNLOAD_FORM_NAME_UNIQUE_INDEX,
+  ORDER_EXCEL_FORM_NAME_UNIQUE_INDEX,
+  ORDER_SHOP_ORDER_UNIQUE_INDEX,
+} from '../lib/uniqueViolation';
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
@@ -410,5 +415,30 @@ export const orderExcelForms = pgTable(
     // 앱 검사(findFormNameProblem)와 동시 생성 사이의 마지막 방어선.
     uniqueIndex(ORDER_EXCEL_FORM_NAME_UNIQUE_INDEX).on(table.ownerId, sql`lower(${table.name})`),
     index('order_excel_forms_owner_created_idx').on(table.ownerId, table.createdAt.desc()),
+  ],
+);
+
+/**
+ * 주문 엑셀 다운로드 폼(2026-12-22). columns 배열 순서 = 엑셀 열 순서, header가 ''면 다운로드 때 항목 label을 쓴다.
+ * 등록 폼(order_excel_forms)과 테이블을 나눈 이유: 쇼핑몰 코드·쇼핑몰 이름 규칙·삭제 금지 이유가 하나도 해당하지 않는다.
+ * 사용안함으로만 끈다(등록 폼 탭과 같은 동작).
+ */
+export const orderDownloadForms = pgTable(
+  'order_download_forms',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    // 앞뒤 공백을 지운 표기로 저장한다. 비교 기준(lower)은 toFormNameKey와 같다.
+    name: text('name').notNull(),
+    columns: jsonb('columns').$type<OrderDownloadColumn[]>().notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdByEmail: text('created_by_email').notNull(),
+    createdAt: timestamp('created_at', tz).notNull(),
+    updatedAt: timestamp('updated_at', tz).notNull(),
+  },
+  (table) => [
+    // 앱 검사(findDownloadFormNameProblem)와 동시 생성 사이의 마지막 방어선.
+    uniqueIndex(ORDER_DOWNLOAD_FORM_NAME_UNIQUE_INDEX).on(table.ownerId, sql`lower(${table.name})`),
+    index('order_download_forms_owner_created_idx').on(table.ownerId, table.createdAt.desc()),
   ],
 );

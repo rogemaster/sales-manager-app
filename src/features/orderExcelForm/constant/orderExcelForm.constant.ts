@@ -14,3 +14,6 @@ export const ORDER_EXCEL_MAX_ROWS = 50;
 export const EXCEL_MALL_NAME_SUFFIX = ' (엑셀)';
 
 export const ORDER_EXCEL_FORM_NOT_FOUND_MESSAGE = '엑셀폼을 찾을 수 없습니다.';
+
+/** 엑셀폼 이름(=쇼핑몰명) 길이 상한(2026-12-22 사용자: 80자, 다운로드 폼과 같은 값). 스키마·모달 입력칸이 쓴다. */
+export const ORDER_EXCEL_FORM_NAME_MAX_LENGTH = 80;

@@ -20,6 +20,9 @@ const EXPECTED: Record<Permission, Record<UserGrade, boolean>> = {
   'orderExcelForm.create': { super_admin: true, admin: true, operator: false },
   'orderExcelForm.update': { super_admin: true, admin: true, operator: false },
   'orderExcelForm.changeStatus': { super_admin: true, admin: true, operator: false },
+  'orderDownloadForm.create': { super_admin: true, admin: true, operator: false },
+  'orderDownloadForm.update': { super_admin: true, admin: true, operator: false },
+  'orderDownloadForm.changeStatus': { super_admin: true, admin: true, operator: false },
 };
 
 const GRADES: UserGrade[] = ['super_admin', 'admin', 'operator'];

@@ -12,6 +12,7 @@ import { useAlert } from '@/hooks/useAlert';
 import { findOrderStatusChangeViolation, USER_SELECTABLE_ORDER_STATUS } from '@/features/order/util/orderStatusRule';
 import { findConfirmViolation, findInvoiceSendViolation } from '@/features/order/util/orderBulkStatus';
 import { OrderStatusTypes } from '@/features/order/types/order.types';
+import { OrderExportControl } from './components/OrderExportControl';
 
 export const OrderListActionSection = () => {
   const selectedOrders = useAtomValue(selectedOrdersAtom);
@@ -136,6 +137,9 @@ export const OrderListActionSection = () => {
       <Button variant="outline" size="sm" onClick={handleInvoiceSend} disabled={isRunning}>
         송장전송
       </Button>
+
+      {/* 줄 오른쪽 끝 — 엑셀 다운로드는 선택이 없어도 검색 결과 전체를 받는다 */}
+      <OrderExportControl />
     </div>
   );
 };

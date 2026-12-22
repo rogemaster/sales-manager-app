@@ -104,6 +104,15 @@
 
 시트에는 사용자가 '판매중' 같은 표시명을 적는다. `as`는 컴파일 타임 캐스팅이라 런타임에는 한글이 그대로 남고, 저장 컬럼이 `text`라 DB도 거부하지 않는다 — 증상은 한참 뒤 목록 화면의 렌더 예외로 나타난다. 코드값만 허용되는 필드는 **양식에 `allowed`(검증) → 전략에서 `toCode`로 변환 → route에서 한 번 더 거부(강제)** 세 층으로 막는다 — [`display-label-to-domain-code-boundary.md`](../../docs/solutions/architecture-patterns/display-label-to-domain-code-boundary.md)
 
+## 주문 엑셀 다운로드 — 기본양식 + 사용자 다운로드 폼
+
+주문목록(`/order/list`) 일괄 작업 줄에서 내려받는다. 폼 관리는 `/order/create` "주문 엑셀 관리"의 **다운로드 폼 탭**(`?tab=download`)이다(2026-12-22 사용자).
+
+- **항목 정본은 `ORDER_DOWNLOAD_FIELDS`**(`features/orderDownloadForm/constant/`) 하나다. 배열 순서가 기본양식의 열 순서이고, 사용자는 택배사 프로그램에 열 위치를 지정해 두고 쓰므로 **새 항목은 맨 뒤에만 추가한다**(순서 테스트가 지킨다). 등록 필드(`ORDER_EXCEL_FIELDS`)와 겹치는 항목은 같은 label이다.
+- 사용자 폼은 항목·순서·엑셀 제목을 정한다. 제목이 비면 항목 label — 저장은 `''`로 두고 다운로드 때 채운다. 최종 제목 중복은 막는다(`findDownloadColumnsProblem`, 모달·route 공용). 등록 폼과 달리 쇼핑몰이 아니라 쇼핑몰 이름 규칙이 없고, 테이블도 따로다(`order_download_forms`).
+- **대상: 선택한 주문이 있으면 그것만, 없으면 확정된 검색 조건 전체**(사용자 ③). 검색 조건은 `buildOrderListConditions`를 주문목록 route와 함께 쓴다 — 한쪽만 고치면 다운로드 범위가 화면 목록과 갈라진다. 한 번에 최대 1,000건(`ORDER_EXPORT_MAX_ROWS`), 확인 창에 범위와 건수를 적는다.
+- **파일은 브라우저가 만든다**(`writeOrderExportFile`, exceljs). `POST /api/orders/export`는 주문 JSON만 준다. 값은 화면 표시 형태(상태·배송타입·택배사 표시명, 쇼핑몰은 `mallName`, 시각은 KST 문자열), 서식은 전 열 텍스트이고 금액·수량·배송비는 값을 숫자로 쓴다 — 앞자리 0(연락처·우편번호)을 지키면서 엑셀 SUM도 된다(2026-12-22 사용자 확인).
+
 ---
 
 ## bulk API 계약
@@ -128,3 +137,4 @@
 |------|------|
 | 상품 대량 등록 (`products/bulk`) | ✅ 완료 |
 | 주문 엑셀 등록 (`order/create`, 엑셀폼) | ✅ 완료 (2026-12-08) |
+| 주문 엑셀 다운로드 (`order/list` + `order/create` 다운로드 폼 탭) | ✅ 완료 (2026-12-22) |

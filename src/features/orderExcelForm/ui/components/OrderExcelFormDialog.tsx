@@ -20,6 +20,8 @@ import { OrderExcelFormWriteBody, OrderExcelMappings } from '../../types/orderEx
 import { extractFormHeaders, toColumnLetter } from '../../util/formHeaders';
 import { findHeaderUsingField, findUnmappedRequiredFields, mergeMappingsForNewHeaders } from '../../util/formMapping';
 import { readExcelFirstRow } from '../../util/readOrderExcelFile';
+import { findFormNameLengthProblem } from '../../util/formNameRule';
+import { ORDER_EXCEL_FORM_NAME_MAX_LENGTH } from '../../constant/orderExcelForm.constant';
 import { useCreateOrderExcelForm, useUpdateOrderExcelForm } from '../../api/useOrderExcelFormMutations';
 
 const UNMAPPED = '__none__';
@@ -140,6 +142,12 @@ export const OrderExcelFormDialog = ({ state, onClose }: Props) => {
   };
 
   const handleSave = () => {
+    // 길이는 저장 버튼을 막지 않고 저장할 때 알린다 — 복제 이름이 상한을 넘을 수 있고, 사용자가 보고 직접 고친다(사용자).
+    const lengthProblem = findFormNameLengthProblem(name, ORDER_EXCEL_FORM_NAME_MAX_LENGTH);
+    if (lengthProblem) {
+      showAlert({ message: lengthProblem, type: 'warning' });
+      return;
+    }
     const body: OrderExcelFormWriteBody = { name: name.trim(), headers, mappings };
     const callbacks = {
       onSuccess: () => {
@@ -170,7 +178,12 @@ export const OrderExcelFormDialog = ({ state, onClose }: Props) => {
 
         <div className="space-y-2">
           <Label htmlFor="order-excel-form-name">폼 이름(쇼핑몰명)</Label>
-          <Input id="order-excel-form-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+          <Input
+            id="order-excel-form-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={ORDER_EXCEL_FORM_NAME_MAX_LENGTH}
+          />
         </div>
 
         <div className="flex items-center justify-between">

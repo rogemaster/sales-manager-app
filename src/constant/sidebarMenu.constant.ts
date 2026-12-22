@@ -71,7 +71,7 @@ export const GLOBAL_SIDEBAR_MENU: MenuInterface[] = [
         url: '/order/register',
       },
       {
-        title: '주문 엑셀 등록',
+        title: '주문 엑셀 관리',
         url: '/order/create',
       },
     ],
