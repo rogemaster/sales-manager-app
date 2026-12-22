@@ -3,6 +3,9 @@
 /** 엑셀폼 이름 유니크(워크스페이스 + lower(name)). */
 export const ORDER_EXCEL_FORM_NAME_UNIQUE_INDEX = 'order_excel_forms_owner_name_unique';
 
+/** 주문 다운로드 폼 이름 유니크(워크스페이스 + lower(name)). */
+export const ORDER_DOWNLOAD_FORM_NAME_UNIQUE_INDEX = 'order_download_forms_owner_name_unique';
+
 /** 주문 중복 판정 키(워크스페이스 + 몰 + 쇼핑몰주문번호, 빈 번호 제외). */
 export const ORDER_SHOP_ORDER_UNIQUE_INDEX = 'orders_owner_mall_shop_order_unique';
 
