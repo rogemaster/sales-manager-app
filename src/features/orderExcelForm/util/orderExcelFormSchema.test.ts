@@ -49,3 +49,12 @@ describe('orderExcelFormWriteSchema', () => {
   it('rejects an empty name', () =>
     expect(orderExcelFormWriteSchema.safeParse({ ...valid, name: '  ' }).success).toBe(false));
 });
+
+describe('orderExcelFormWriteSchema 이름 길이', () => {
+  it('폼 이름(쇼핑몰명)은 80자까지', () => {
+    expect(orderExcelFormWriteSchema.safeParse({ ...valid, name: 'a'.repeat(80) }).success).toBe(true);
+    const result = orderExcelFormWriteSchema.safeParse({ ...valid, name: 'a'.repeat(81) });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe('80자 이하로 입력해주세요.');
+  });
+});

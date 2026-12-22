@@ -73,7 +73,7 @@ type Props = {
 export const OrderExcelFormTableSection = ({ onOpenDialog, onUpload, isUploading }: Props) => {
   const { showAlert } = useAlert();
   const isActive = useAtomValue(isActiveFilterAtom);
-  const { data } = useGetOrderExcelForms(isActive);
+  const { data, isError, isFetching, refetch } = useGetOrderExcelForms(isActive);
   // 로그인 정보(워크스페이스·등급)가 들어오기 전에는 쿼리가 꺼져 있고, 등급은 기본값 operator라 버튼이 숨는다.
   // 그 사이에 기본양식 한 줄과 버튼 없는 표를 그리면 목록·버튼이 따로 도착하며 표 크기가 두세 번 바뀐다 — 데이터가 올 때까지
   // 다른 목록처럼 '불러오는 중'을 보이고 한 번에 그린다. 쿼리는 등급과 같은 시점에 채워지는 ownerId로 켜진다.
@@ -157,7 +157,17 @@ export const OrderExcelFormTableSection = ({ onOpenDialog, onUpload, isUploading
       <CardContent className="p-0">
         <input ref={uploadFileRef} type="file" accept=".xlsx,.xls,.csv" hidden onChange={handleUploadFile} />
         {!isReady ? (
-          <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">불러오는 중...</div>
+          // 조회가 실패하면 '불러오는 중'에 머물지 않고 알린다 — 데이터가 없다는 것만으로는 실패와 로딩을 가를 수 없다.
+          isError ? (
+            <div className="flex h-40 flex-col items-center justify-center gap-3">
+              <p className="text-sm text-destructive">엑셀폼 목록을 불러오지 못했습니다.</p>
+              <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+                다시 시도
+              </Button>
+            </div>
+          ) : (
+            <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">불러오는 중...</div>
+          )
         ) : (
           <Table className="table-fixed">
             <TableHeader>

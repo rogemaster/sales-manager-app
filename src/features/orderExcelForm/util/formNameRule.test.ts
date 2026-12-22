@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findFormNameProblem } from './formNameRule';
+import { ORDER_EXCEL_FORM_NAME_MAX_LENGTH } from '../constant/orderExcelForm.constant';
+import { findFormNameLengthProblem, findFormNameProblem } from './formNameRule';
 
 const none = { otherFormNames: [], accountMallNames: [] };
 
@@ -21,4 +22,17 @@ describe('findFormNameProblem', () => {
 
   it('allows a fixed mall name without a registered account', () =>
     expect(findFormNameProblem('쿠팡', none)).toBeNull());
+});
+
+describe('findFormNameLengthProblem', () => {
+  it('상한 이하는 통과', () => expect(findFormNameLengthProblem('가'.repeat(80), 80)).toBeNull());
+
+  it('상한을 넘으면 현재 글자 수와 함께 알린다(앞뒤 공백 제외)', () =>
+    expect(findFormNameLengthProblem(` ${'가'.repeat(85)}  `, 80)).toBe(
+      '폼 이름은 80자 이하로 입력해주세요. (현재 85자)',
+    ));
+});
+
+describe('ORDER_EXCEL_FORM_NAME_MAX_LENGTH', () => {
+  it('등록 폼 이름 상한은 80자(2026-12-22 사용자)', () => expect(ORDER_EXCEL_FORM_NAME_MAX_LENGTH).toBe(80));
 });

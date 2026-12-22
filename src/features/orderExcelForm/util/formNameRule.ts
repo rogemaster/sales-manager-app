@@ -27,3 +27,12 @@ export const findFormNameProblem = (
   if (mallName) return `쇼핑몰계정이 등록된 쇼핑몰(${mallName})과 같은 이름은 사용할 수 없습니다.`;
   return null;
 };
+
+/**
+ * 폼 이름 길이 검사 — 모달이 저장 직전에 부르고 알림으로 띄운다(복제 이름은 자르지 않고, 사용자가 알림을 보고 직접 고친다).
+ * 등록 폼과 다운로드 폼이 각자의 상한으로 부른다. 서버 스키마도 같은 상한으로 한 번 더 막는다.
+ */
+export const findFormNameLengthProblem = (name: string, maxLength: number): string | null => {
+  const length = name.trim().length;
+  return length > maxLength ? `폼 이름은 ${maxLength}자 이하로 입력해주세요. (현재 ${length}자)` : null;
+};
