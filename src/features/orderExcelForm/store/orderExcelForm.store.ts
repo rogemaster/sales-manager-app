@@ -11,4 +11,7 @@ export const isActiveFilterAtom = filters.atom<boolean>(true);
  */
 export const downloadFormIsActiveFilterAtom = filters.atom<boolean>(true);
 
+/** 송장등록 폼 탭의 사용여부 라디오. 같은 화면의 탭이라 위와 같은 묶음에 둔다. */
+export const invoiceFormIsActiveFilterAtom = filters.atom<boolean>(true);
+
 export const resetFilterAtom = filters.resetAtom;

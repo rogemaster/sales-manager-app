@@ -94,13 +94,26 @@ describe('orderInvoiceListRequestSchema', () => {
 describe('orderInvoiceSaveRequestSchema', () => {
   const row = { orderNumber: 'A', deliveryCompany: 'CJ', invoiceNumber: '123' };
 
-  it('빈 행 목록과 101행은 거절하고 1행은 받는다', () => {
+  it('빈 행 목록은 거절하고 1행은 받는다', () => {
     expect(orderInvoiceSaveRequestSchema.safeParse({ rows: [] }).success).toBe(false);
-    expect(orderInvoiceSaveRequestSchema.safeParse({ rows: Array(101).fill(row) }).success).toBe(false);
     expect(orderInvoiceSaveRequestSchema.safeParse({ rows: [row] }).success).toBe(true);
   });
 
   it('송장번호가 글자가 아니면 거절한다', () => {
     expect(orderInvoiceSaveRequestSchema.safeParse({ rows: [{ ...row, invoiceNumber: 123 }] }).success).toBe(false);
+  });
+});
+
+describe('orderInvoiceSaveRequestSchema 건수', () => {
+  it('송장 저장은 1,000건까지 받는다', () => {
+    const rows = (count: number) => ({
+      rows: Array.from({ length: count }, (_, i) => ({
+        orderNumber: `O-${i}`,
+        deliveryCompany: 'CJ',
+        invoiceNumber: '1',
+      })),
+    });
+    expect(orderInvoiceSaveRequestSchema.safeParse(rows(1000)).success).toBe(true);
+    expect(orderInvoiceSaveRequestSchema.safeParse(rows(1001)).success).toBe(false);
   });
 });

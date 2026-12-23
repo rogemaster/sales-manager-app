@@ -19,14 +19,17 @@ type Props = {
   drafts: InvoiceDrafts;
   dirtyRows: InvoiceSaveRow[];
   onSaved: () => void;
+  onOpenUpload: () => void;
+  /** 엑셀 파일을 읽는 중 — mutation이 아니라 isRunning에 잡히지 않는다 */
+  isExcelReading: boolean;
 };
 
-export const InvoiceActionSection = ({ orders, drafts, dirtyRows, onSaved }: Props) => {
+export const InvoiceActionSection = ({ orders, drafts, dirtyRows, onSaved, onOpenUpload, isExcelReading }: Props) => {
   const selectedOrders = useAtomValue(selectedInvoiceOrdersAtom);
   const { mutate: save } = useSaveOrderInvoices();
   const { mutate: send } = useSendInvoiceTargetOrders();
-  // 저장·전송(그리고 주문목록의 몰 호출) 중에는 두 버튼을 막는다. mutation 캐시로 판정한다.
-  const isRunning = useIsOrderListActionRunning();
+  // 저장·전송(그리고 주문목록의 몰 호출) 중에는 버튼을 모두 막는다. mutation 캐시로 판정한다.
+  const isRunning = useIsOrderListActionRunning() || isExcelReading;
   const { showAlert } = useAlert();
 
   // 저장은 체크와 무관하게 바꾼 행 전부(2026-12-19 결정).
@@ -106,6 +109,9 @@ export const InvoiceActionSection = ({ orders, drafts, dirtyRows, onSaved }: Pro
       </Button>
       <Button variant="outline" size="sm" onClick={handleSend} disabled={isRunning}>
         송장전송
+      </Button>
+      <Button variant="outline" size="sm" onClick={onOpenUpload} disabled={isRunning}>
+        엑셀 업로드
       </Button>
     </div>
   );

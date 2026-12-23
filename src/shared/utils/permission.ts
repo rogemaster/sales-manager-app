@@ -34,6 +34,11 @@ export const PERMISSIONS = {
   'orderDownloadForm.create': ['super_admin', 'admin'],
   'orderDownloadForm.update': ['super_admin', 'admin'],
   'orderDownloadForm.changeStatus': ['super_admin', 'admin'],
+
+  // 송장등록 폼 = 설정. 업로드(송장 저장)·목록 조회는 일상 업무라 전 등급이다(2026-12-23).
+  'orderInvoiceForm.create': ['super_admin', 'admin'],
+  'orderInvoiceForm.update': ['super_admin', 'admin'],
+  'orderInvoiceForm.changeStatus': ['super_admin', 'admin'],
 } as const satisfies Record<string, readonly UserGrade[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

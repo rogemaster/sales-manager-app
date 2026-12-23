@@ -1,52 +1,23 @@
 'use client';
 
 import * as XLSX from 'xlsx';
-import { ExcelTemplateInfo, UploadErrorCode } from '@/types/excel.type';
-import { excelUploadErrorCodeToMessage } from '@/components/excel/message';
+import { ExcelTemplateInfo } from '@/types/excel.type';
+import { ExcelReadFailure, failExcelRead, openFirstSheet } from '@/components/excel/utils/openFirstSheet';
 import { readSheetRows } from '@/components/excel/utils/sheetRows';
-import { decodeCsvBytes } from '@/components/excel/utils/csvText';
 import { normalizeHeader } from './formHeaders';
-
-const ALLOWED_EXTS = new Set(['xlsx', 'xls', 'csv']);
-const ALLOWED_TYPES = new Set([
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'text/csv',
-]);
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // processExcelUpload와 같은 기준
-
-type Failure = { ok: false; error: string };
-const fail = (code: UploadErrorCode): Failure => ({ ok: false, error: excelUploadErrorCodeToMessage(code) });
-
-const openFirstSheet = async (file: File): Promise<{ ok: true; sheet: XLSX.WorkSheet } | Failure> => {
-  const ext = file.name.split('.').pop()?.toLowerCase();
-  if (!((ext && ALLOWED_EXTS.has(ext)) || (file.type && ALLOWED_TYPES.has(file.type))))
-    return fail('INVALID_FILE_TYPE');
-  if (file.size > MAX_FILE_SIZE) return fail('FILE_TOO_LARGE');
-
-  const workbook =
-    ext === 'csv'
-      ? // CSV는 글자 그대로 읽는다. 값 변환을 켜면 SheetJS가 '2026-12-08 14:30'을 브라우저 시간대의 날짜 일련번호로
-        // 바꾸는데, 1899년 한국 표준시(+8:27:52) 차이가 섞여 결제일이 1분·9시간씩 밀린다. 바이트로 넘기면 BOM 없는
-        // UTF-8·CP949 한글 제목이 깨지므로 먼저 글자로 풀어 넘긴다(decodeCsvBytes).
-        XLSX.read(decodeCsvBytes(await file.arrayBuffer()), { type: 'string', raw: true })
-      : XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  return sheet ? { ok: true, sheet } : fail('PROCESSING_ERROR');
-};
 
 /** 시트 첫 행을 보이는 글자 그대로 읽는다(정규화 전). */
 const readFirstRow = (sheet: XLSX.WorkSheet): unknown[] =>
   (XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' }) as unknown[][])[0] ?? [];
 
 /** 엑셀폼 만들기 — 폼 파일의 첫 행만 읽는다(제목 추출은 extractFormHeaders). */
-export const readExcelFirstRow = async (file: File): Promise<{ ok: true; firstRow: unknown[] } | Failure> => {
+export const readExcelFirstRow = async (file: File): Promise<{ ok: true; firstRow: unknown[] } | ExcelReadFailure> => {
   try {
     const opened = await openFirstSheet(file);
     return opened.ok ? { ok: true, firstRow: readFirstRow(opened.sheet) } : opened;
   } catch (error) {
     console.error(error);
-    return fail('PROCESSING_ERROR');
+    return failExcelRead('PROCESSING_ERROR');
   }
 };
 
@@ -58,7 +29,7 @@ export const readExcelFirstRow = async (file: File): Promise<{ ok: true; firstRo
 export const readOrderExcelFile = async (
   file: File,
   rawHeaders: string[],
-): Promise<{ ok: true; headers: string[]; rows: Record<string, unknown>[] } | Failure> => {
+): Promise<{ ok: true; headers: string[]; rows: Record<string, unknown>[] } | ExcelReadFailure> => {
   try {
     const opened = await openFirstSheet(file);
     if (!opened.ok) return opened;
@@ -77,6 +48,6 @@ export const readOrderExcelFile = async (
     };
   } catch (error) {
     console.error(error);
-    return fail('PROCESSING_ERROR');
+    return failExcelRead('PROCESSING_ERROR');
   }
 };

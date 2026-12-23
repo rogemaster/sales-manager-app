@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSetAtom } from 'jotai';
 import { useAlert } from '@/hooks/useAlert';
+import { OrderExcelUploadResultSection } from '@/features/orderExcelForm/ui/sections/OrderExcelUploadResultSection';
 import { selectedInvoiceOrdersAtom } from '@/features/order/store/invoice.store';
 import { useGetInvoiceTargetOrders } from '@/features/order/api/useGetInvoiceTargetOrders';
 import { InvoiceTargetOrder } from '@/features/order/types/order.types';
@@ -10,6 +11,8 @@ import { collectDirtyRows, InvoiceDraft, InvoiceDrafts, removeDraft } from '@/fe
 import { InvoiceSearchFilterSection } from './InvoiceSearchFilterSection';
 import { InvoiceActionSection } from './InvoiceActionSection';
 import { InvoiceTableSection } from './InvoiceTableSection';
+import { InvoiceExcelUploadDialog } from './components/InvoiceExcelUploadDialog';
+import { useInvoiceExcelUpload } from './hooks/useInvoiceExcelUpload';
 
 const EMPTY_ORDERS: InvoiceTargetOrder[] = [];
 
@@ -78,18 +81,32 @@ export const OrderInvoiceLayout = () => {
 
   const handleSaved = useCallback(() => setDrafts({}), []);
 
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const { upload, result: uploadResult, isReading } = useInvoiceExcelUpload(handleSaved);
+
   return (
     <>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">송장등록</h1>
-          <p className="text-muted-foreground">택배사와 송장번호를 입력해 저장한 뒤 쇼핑몰로 전송하세요.</p>
+          <p className="text-muted-foreground">
+            택배사와 송장번호를 입력하거나 엑셀로 올려 저장한 뒤 쇼핑몰로 전송하세요.
+          </p>
         </div>
       </div>
 
       <InvoiceSearchFilterSection confirmDiscard={confirmDiscard} />
 
-      <InvoiceActionSection orders={orders} drafts={drafts} dirtyRows={dirtyRows} onSaved={handleSaved} />
+      <InvoiceActionSection
+        orders={orders}
+        drafts={drafts}
+        dirtyRows={dirtyRows}
+        onSaved={handleSaved}
+        onOpenUpload={() => confirmDiscard(() => setIsUploadOpen(true))}
+        isExcelReading={isReading}
+      />
+
+      <OrderExcelUploadResultSection result={uploadResult} />
 
       <InvoiceTableSection
         orders={orders}
@@ -101,6 +118,8 @@ export const OrderInvoiceLayout = () => {
         onResetDraft={handleResetDraft}
         confirmDiscard={confirmDiscard}
       />
+
+      {isUploadOpen && <InvoiceExcelUploadDialog onSelectFile={upload} onClose={() => setIsUploadOpen(false)} />}
     </>
   );
 };
