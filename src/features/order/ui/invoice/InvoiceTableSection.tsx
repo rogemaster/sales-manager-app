@@ -25,6 +25,8 @@ type Props = {
   total?: number;
   totalPages: number;
   drafts: InvoiceDrafts;
+  /** 저장·전송·엑셀 읽기 중 — 택배사·송장번호 입력을 막는다 */
+  isInputLocked: boolean;
   onChangeDraft: (order: InvoiceTargetOrder, patch: Partial<InvoiceDraft>) => void;
   /** 그 행의 입력만 버린다 */
   onResetDraft: (orderNumber: string) => void;
@@ -41,6 +43,7 @@ export const InvoiceTableSection = ({
   total,
   totalPages,
   drafts,
+  isInputLocked,
   onChangeDraft,
   onResetDraft,
   confirmDiscard,
@@ -135,6 +138,7 @@ export const InvoiceTableSection = ({
                     <TableCell className="w-40">
                       <Select
                         value={values.deliveryCompany}
+                        disabled={isInputLocked}
                         onValueChange={(deliveryCompany) => onChangeDraft(order, { deliveryCompany })}
                       >
                         <SelectTrigger>
@@ -154,6 +158,7 @@ export const InvoiceTableSection = ({
                         <Input
                           value={values.invoiceNumber}
                           placeholder="송장번호"
+                          disabled={isInputLocked}
                           onChange={(e) => onChangeDraft(order, { invoiceNumber: e.target.value })}
                         />
                         {dirty && (
@@ -161,6 +166,7 @@ export const InvoiceTableSection = ({
                             variant="ghost"
                             size="icon"
                             title="이 행 입력 되돌리기"
+                            disabled={isInputLocked}
                             onClick={() => onResetDraft(order.orderNumber)}
                           >
                             <RotateCcw className="h-4 w-4" />
