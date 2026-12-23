@@ -7,6 +7,7 @@ import { ORDER_STATUS_CODES } from '../constant/status.constants';
 import { OrderStatusTypes } from '../types/order.types';
 import { INVALID_ORDER_STATUS_MESSAGE } from './orderStatusRule';
 import { OrderRow } from './orderRecord';
+import { normalizeInvoiceNumber } from './invoiceNumber';
 
 /**
  * 주문 상세 저장(PATCH /api/orders/[orderId]). 폼과 route가 이 스키마 하나를 쓴다.
@@ -66,7 +67,7 @@ export const orderWriteSchema = z
         message: ORDER_INVOICE_COMPANY_REQUIRED_MESSAGE,
       });
     }
-    if (!value.invoiceNumber) {
+    if (!normalizeInvoiceNumber(value.invoiceNumber ?? '')) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['invoiceNumber'],
@@ -112,6 +113,10 @@ export const resolveRequestedStatus = (
   requested: OrderStatusTypes,
 ): OrderStatusTypes => (base !== undefined && requested === base ? current : requested);
 
+/** 손대지 않은 송장번호는 그대로 둔다 — 하이픈이 든 예전 값이 주소만 고친 저장으로 바뀌고 이력에 남지 않게. */
+const resolveInvoiceNumber = (input: string | null | undefined, current: string | null): string | null =>
+  input && input === current ? current : toNullable(normalizeInvoiceNumber(input ?? ''));
+
 type OrderInvoiceState = Pick<OrderRow, 'orderStatus' | 'deliveryCompany' | 'invoiceNumber'>;
 
 /**
@@ -133,7 +138,10 @@ export const buildOrderUpdate = (values: OrderWriteValues, current: OrderInvoice
   deliveryMessage: toNullable(values.deliveryMessage),
   orderStatus: values.orderStatus,
   ...(values.orderStatus === 'INVOICE_REGISTER'
-    ? { deliveryCompany: toNullable(values.deliveryCompany), invoiceNumber: toNullable(values.invoiceNumber) }
+    ? {
+        deliveryCompany: toNullable(values.deliveryCompany),
+        invoiceNumber: resolveInvoiceNumber(values.invoiceNumber, current.invoiceNumber),
+      }
     : { deliveryCompany: current.deliveryCompany, invoiceNumber: current.invoiceNumber }),
   ...(values.orderStatus === 'INVOICE_REGISTER' && current.orderStatus !== 'INVOICE_REGISTER'
     ? { invoiceRegisteredAt: now }
