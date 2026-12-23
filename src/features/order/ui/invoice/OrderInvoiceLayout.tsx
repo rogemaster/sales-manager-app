@@ -6,6 +6,7 @@ import { useAlert } from '@/hooks/useAlert';
 import { OrderExcelUploadResultSection } from '@/features/orderExcelForm/ui/sections/OrderExcelUploadResultSection';
 import { selectedInvoiceOrdersAtom } from '@/features/order/store/invoice.store';
 import { useGetInvoiceTargetOrders } from '@/features/order/api/useGetInvoiceTargetOrders';
+import { useIsOrderListActionRunning } from '@/features/order/api/useBulkUpdateOrderStatus';
 import { InvoiceTargetOrder } from '@/features/order/types/order.types';
 import { collectDirtyRows, InvoiceDraft, InvoiceDrafts, removeDraft } from '@/features/order/util/invoiceDraft';
 import { InvoiceSearchFilterSection } from './InvoiceSearchFilterSection';
@@ -83,6 +84,9 @@ export const OrderInvoiceLayout = () => {
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const { upload, result: uploadResult, isReading } = useInvoiceExcelUpload(handleSaved);
+  // 저장이 끝나면 입력(drafts)을 비우므로, 그 사이 입력한 값이 말없이 사라지지 않게 입력칸을 잠근다(2026-12-23 사용자).
+  const isActionRunning = useIsOrderListActionRunning();
+  const isInputLocked = isActionRunning || isReading;
 
   return (
     <>
@@ -114,6 +118,7 @@ export const OrderInvoiceLayout = () => {
         total={isLoading ? undefined : data?.total}
         totalPages={data?.totalPages ?? 1}
         drafts={drafts}
+        isInputLocked={isInputLocked}
         onChangeDraft={handleChangeDraft}
         onResetDraft={handleResetDraft}
         confirmDiscard={confirmDiscard}
