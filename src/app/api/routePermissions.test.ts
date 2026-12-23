@@ -37,6 +37,9 @@ import * as orderExcelFormStatus from './order-excel-forms/status/route';
 import * as orderDownloadForms from './order-download-forms/route';
 import * as orderDownloadFormById from './order-download-forms/[id]/route';
 import * as orderDownloadFormStatus from './order-download-forms/status/route';
+import * as orderInvoiceForms from './order-invoice-forms/route';
+import * as orderInvoiceFormById from './order-invoice-forms/[id]/route';
+import * as orderInvoiceFormStatus from './order-invoice-forms/status/route';
 
 type Handler = (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
 
@@ -117,6 +120,19 @@ const CASES: RouteCase[] = [
   {
     name: 'PATCH /order-download-forms/status',
     handler: orderDownloadFormStatus.PATCH as Handler,
+    method: 'PATCH',
+    allowed: SA_A,
+  },
+  { name: 'POST /order-invoice-forms', handler: orderInvoiceForms.POST as Handler, method: 'POST', allowed: SA_A },
+  {
+    name: 'PATCH /order-invoice-forms/[id]',
+    handler: orderInvoiceFormById.PATCH as Handler,
+    method: 'PATCH',
+    allowed: SA_A,
+  },
+  {
+    name: 'PATCH /order-invoice-forms/status',
+    handler: orderInvoiceFormStatus.PATCH as Handler,
     method: 'PATCH',
     allowed: SA_A,
   },

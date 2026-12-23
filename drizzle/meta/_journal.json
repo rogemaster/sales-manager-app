@@ -57,6 +57,13 @@
       "when": 1797935485036,
       "tag": "0007_flawless_wendigo",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798019924933,
+      "tag": "0008_first_sentinel",
+      "breakpoints": true
     }
   ]
 }

@@ -34,6 +34,7 @@ import { CUSTOMER_CODE_UNIQUE_INDEX } from '../lib/customerCodeUniqueViolation';
 import {
   ORDER_DOWNLOAD_FORM_NAME_UNIQUE_INDEX,
   ORDER_EXCEL_FORM_NAME_UNIQUE_INDEX,
+  ORDER_INVOICE_FORM_NAME_UNIQUE_INDEX,
   ORDER_SHOP_ORDER_UNIQUE_INDEX,
 } from '../lib/uniqueViolation';
 
@@ -440,5 +441,31 @@ export const orderDownloadForms = pgTable(
     // 앱 검사(findDownloadFormNameProblem)와 동시 생성 사이의 마지막 방어선.
     uniqueIndex(ORDER_DOWNLOAD_FORM_NAME_UNIQUE_INDEX).on(table.ownerId, sql`lower(${table.name})`),
     index('order_download_forms_owner_created_idx').on(table.ownerId, table.createdAt.desc()),
+  ],
+);
+
+/**
+ * 송장등록 폼(2026-12-23). 택배사 엑셀에서 주문번호·송장번호를 읽을 열 문자('B')와 적용할 택배사(DELIVERY_COMPANY id).
+ * 데이터 시작 행은 2행 고정이라 컬럼이 없다(사용자). 사용안함으로만 끈다(다른 두 폼과 같은 동작).
+ */
+export const orderInvoiceForms = pgTable(
+  'order_invoice_forms',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    // 앞뒤 공백을 지운 표기로 저장한다. 비교 기준(lower)은 toFormNameKey와 같다.
+    name: text('name').notNull(),
+    deliveryCompany: text('delivery_company').notNull(),
+    orderNumberColumn: text('order_number_column').notNull(),
+    invoiceNumberColumn: text('invoice_number_column').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdByEmail: text('created_by_email').notNull(),
+    createdAt: timestamp('created_at', tz).notNull(),
+    updatedAt: timestamp('updated_at', tz).notNull(),
+  },
+  (table) => [
+    // 앱 검사(findInvoiceFormNameProblem)와 동시 생성 사이의 마지막 방어선.
+    uniqueIndex(ORDER_INVOICE_FORM_NAME_UNIQUE_INDEX).on(table.ownerId, sql`lower(${table.name})`),
+    index('order_invoice_forms_owner_created_idx').on(table.ownerId, table.createdAt.desc()),
   ],
 );
