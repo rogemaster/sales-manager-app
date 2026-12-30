@@ -113,6 +113,9 @@ export const generateOrders = async (
         deliveryCompany: null,
         trackingNumber: null,
         dispatchedAt: null,
+        claimType: null,
+        claimStatus: null,
+        claimPayload: null,
         payload: draft.payload,
       });
       if (inserted) break;

@@ -1,5 +1,11 @@
 import type { NaverRepository } from './repository';
-import type { NaverAddress, NaverSeller, NaverStoredProduct, NaverStoredProductOrder } from './types';
+import {
+  CANCELABLE_ORDER_LIMIT,
+  type NaverAddress,
+  type NaverSeller,
+  type NaverStoredProduct,
+  type NaverStoredProductOrder,
+} from './types';
 import { normalizeProductName } from './productService';
 
 export interface FakeRepositorySeed {
@@ -8,6 +14,7 @@ export interface FakeRepositorySeed {
   products?: NaverStoredProduct[];
   productOrders?: NaverStoredProductOrder[];
   ordersGeneratedAt?: Record<string, Date>;
+  claimsGeneratedAt?: Record<string, Date>;
 }
 
 export interface FakeRepository extends NaverRepository {
@@ -24,12 +31,15 @@ export const createFakeRepository = (seed: FakeRepositorySeed = {}): FakeReposit
     (seed.productOrders ?? []).map((order) => [order.productOrderId, { ...order }]),
   );
   const generatedAt = new Map<string, Date>(Object.entries(seed.ordersGeneratedAt ?? {}));
+  const claimsGeneratedAt = new Map<string, Date>(Object.entries(seed.claimsGeneratedAt ?? {}));
   let sequence = Math.max(0, ...[...products.keys()]);
 
   const ownedOrder = (sellerId: string, productOrderId: string) => {
     const order = productOrders.get(productOrderId);
     return order && order.sellerId === sellerId ? order : undefined;
   };
+
+  const sellerOrders = (sellerId: string) => [...productOrders.values()].filter((order) => order.sellerId === sellerId);
 
   return {
     products,
@@ -107,6 +117,7 @@ export const createFakeRepository = (seed: FakeRepositorySeed = {}): FakeReposit
     dispatchProductOrder: async (sellerId, item, now) => {
       const order = ownedOrder(sellerId, item.productOrderId);
       if (!order || order.productOrderStatus !== 'PAYED' || order.placeOrderStatus !== 'OK') return false;
+      if (order.claimStatus !== null && order.claimStatus !== 'CANCEL_REJECT') return false;
       productOrders.set(item.productOrderId, {
         ...order,
         productOrderStatus: 'DELIVERING',
@@ -116,6 +127,60 @@ export const createFakeRepository = (seed: FakeRepositorySeed = {}): FakeReposit
         lastChangedAt: now,
       });
       return true;
+    },
+
+    findClaimsGeneratedAt: async (sellerId) => claimsGeneratedAt.get(sellerId) ?? null,
+    claimClaimGeneration: async (sellerId, expected, now) => {
+      const current = claimsGeneratedAt.get(sellerId) ?? null;
+      if ((current?.getTime() ?? null) !== (expected?.getTime() ?? null)) return false;
+      claimsGeneratedAt.set(sellerId, now);
+      return true;
+    },
+    listCancelableOrders: async (sellerId) =>
+      sellerOrders(sellerId)
+        .filter((order) => order.productOrderStatus === 'PAYED' && order.claimStatus === null)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, CANCELABLE_ORDER_LIMIT)
+        .map((order) => ({ ...order })),
+    listCancelRequests: async (sellerId) =>
+      sellerOrders(sellerId)
+        .filter((order) => order.claimStatus === 'CANCEL_REQUEST')
+        .map((order) => ({ ...order })),
+    openCancelClaim: async (sellerId, { productOrderId, placeOrderStatus }, change, now) => {
+      const order = ownedOrder(sellerId, productOrderId);
+      if (!order || order.productOrderStatus !== 'PAYED' || order.claimStatus !== null) return false;
+      if (order.placeOrderStatus !== placeOrderStatus) return false;
+      productOrders.set(productOrderId, { ...order, claimType: 'CANCEL', ...change, lastChangedAt: now });
+      return true;
+    },
+    withdrawCancelClaim: async (sellerId, productOrderId, now) => {
+      const order = ownedOrder(sellerId, productOrderId);
+      if (order?.claimStatus !== 'CANCEL_REQUEST') return false;
+      productOrders.set(productOrderId, { ...order, claimStatus: 'CANCEL_REJECT', lastChangedAt: now });
+      return true;
+    },
+    approveCancelClaim: async (sellerId, productOrderId, now) => {
+      const order = ownedOrder(sellerId, productOrderId);
+      if (order?.claimStatus !== 'CANCEL_REQUEST') return false;
+      productOrders.set(productOrderId, {
+        ...order,
+        claimStatus: 'CANCELING',
+        claimPayload: order.claimPayload && { ...order.claimPayload, cancelApprovalDate: now.toISOString() },
+        lastChangedAt: now,
+      });
+      return true;
+    },
+    completeCancelingOrders: async (sellerId, now) => {
+      for (const order of sellerOrders(sellerId)) {
+        if (order.claimStatus !== 'CANCELING') continue;
+        productOrders.set(order.productOrderId, {
+          ...order,
+          productOrderStatus: 'CANCELED',
+          claimStatus: 'CANCEL_DONE',
+          claimPayload: order.claimPayload && { ...order.claimPayload, cancelCompletedDate: now.toISOString() },
+          lastChangedAt: now,
+        });
+      }
     },
   };
 };

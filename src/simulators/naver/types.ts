@@ -94,7 +94,9 @@ export type SimulatorResult<T> =
   | { ok: true; data: T }
   | { ok: false; reason: SimulatorFailureReason; invalidInputs: InvalidInput[] };
 
-export type NaverProductOrderStatus = 'PAYED' | 'DELIVERING';
+export type NaverProductOrderStatus = 'PAYED' | 'DELIVERING' | 'CANCELED';
+export type NaverClaimType = 'CANCEL';
+export type NaverClaimStatus = 'CANCEL_REQUEST' | 'CANCELING' | 'CANCEL_DONE' | 'CANCEL_REJECT';
 export type NaverPlaceOrderStatus = 'NOT_YET' | 'OK';
 
 export interface NaverOrderParty {
@@ -108,6 +110,24 @@ export interface NaverShippingAddress {
   zipCode: string;
   baseAddress: string;
   detailAddress: string;
+}
+
+/** 시각은 ISO 문자열이다(jsonb). */
+export interface NaverCancelClaimPayload {
+  claimId: string;
+  cancelReason: string;
+  cancelDetailedReason: string;
+  requestQuantity: number;
+  claimRequestDate: string;
+  cancelApprovalDate: string | null;
+  cancelCompletedDate: string | null;
+}
+
+/** 클레임이 생길 때 함께 쓰는 값. */
+export interface NaverCancelChange {
+  productOrderStatus: 'PAYED' | 'CANCELED';
+  claimStatus: 'CANCEL_REQUEST' | 'CANCEL_DONE';
+  claimPayload: NaverCancelClaimPayload;
 }
 
 /** 주문 당시 값. 상품이 나중에 바뀌어도 주문은 그대로다. */
@@ -145,6 +165,9 @@ export interface NaverStoredProductOrder {
   deliveryCompany: string | null;
   trackingNumber: string | null;
   dispatchedAt: Date | null;
+  claimType: NaverClaimType | null;
+  claimStatus: NaverClaimStatus | null;
+  claimPayload: NaverCancelClaimPayload | null;
   payload: NaverProductOrderPayload;
 }
 
@@ -202,3 +225,6 @@ export interface NaverProductOrderListResponse {
   /** 다음 페이지가 없으면 null. 그대로 cursor 쿼리에 넣는다. */
   nextCursor: string | null;
 }
+
+/** listCancelableOrders가 한 번에 돌려주는 상한. */
+export const CANCELABLE_ORDER_LIMIT = 100;

@@ -3,6 +3,9 @@ import { bigint, bigserial, index, jsonb, pgTable, text, timestamp, uniqueIndex 
 // drizzle-kit이 이 파일을 직접 실행하므로 값 import는 @ 별칭 없이 상대 경로로 둔다(타입 import는 지워져 무관하다).
 import type {
   NaverAddressType,
+  NaverCancelClaimPayload,
+  NaverClaimStatus,
+  NaverClaimType,
   NaverPlaceOrderStatus,
   NaverProductOrderPayload,
   NaverProductOrderStatus,
@@ -19,6 +22,8 @@ export const naverSellers = pgTable('naver_sellers', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   // 마지막으로 주문을 만든 시각. null이면 아직 만든 적 없다 — 첫 조회에서 5건을 만든다.
   ordersGeneratedAt: timestamp('orders_generated_at', { withTimezone: true }),
+  // 마지막으로 취소 클레임을 만든 시각. 주문 생성과 따로 선점한다.
+  claimsGeneratedAt: timestamp('claims_generated_at', { withTimezone: true }),
 });
 
 export const naverProducts = pgTable(
@@ -65,11 +70,14 @@ export const naverProductOrders = pgTable(
     placeOrderStatus: text('place_order_status').$type<NaverPlaceOrderStatus>().notNull(),
     paymentDate: timestamp('payment_date', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
-    // 조회 기준. 생성·발주확인·발송처리 때 갱신한다.
+    // 조회 기준. 생성·발주확인·발송처리·클레임 변경 때 갱신한다.
     lastChangedAt: timestamp('last_changed_at', { withTimezone: true }).notNull(),
     deliveryCompany: text('delivery_company'),
     trackingNumber: text('tracking_number'),
     dispatchedAt: timestamp('dispatched_at', { withTimezone: true }),
+    claimType: text('claim_type').$type<NaverClaimType>(),
+    claimStatus: text('claim_status').$type<NaverClaimStatus>(),
+    claimPayload: jsonb('claim_payload').$type<NaverCancelClaimPayload>(),
     payload: jsonb('payload').$type<NaverProductOrderPayload>().notNull(),
   },
   (table) => [

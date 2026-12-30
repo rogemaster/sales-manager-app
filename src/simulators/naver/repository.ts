@@ -1,14 +1,16 @@
-import { and, asc, eq, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import type {
-  NaverAddress,
-  NaverAddressType,
-  NaverDispatchItem,
-  NaverProductOrderCursor,
-  NaverProductRequest,
-  NaverSeller,
-  NaverStoredProduct,
-  NaverStoredProductOrder,
+import {
+  CANCELABLE_ORDER_LIMIT,
+  type NaverAddress,
+  type NaverAddressType,
+  type NaverCancelChange,
+  type NaverDispatchItem,
+  type NaverProductOrderCursor,
+  type NaverProductRequest,
+  type NaverSeller,
+  type NaverStoredProduct,
+  type NaverStoredProductOrder,
 } from './types';
 import { naverAddresses, naverProductOrders, naverProducts, naverSellers } from './schema';
 
@@ -47,8 +49,27 @@ export interface NaverRepository {
   findProductOrders(sellerId: string, productOrderIds: string[]): Promise<NaverStoredProductOrder[]>;
   /** PAYED + NOT_YET만 OK로 바꾸고 바뀐 번호를 돌려준다. 확인과 쓰기 사이 끼어든 요청을 두 번 처리하지 않는다. */
   confirmProductOrders(sellerId: string, productOrderIds: string[], now: Date): Promise<string[]>;
-  /** PAYED + OK일 때만 DELIVERING으로 바꾼다. 건마다 송장 값이 달라 한 건씩이다. */
+  /** PAYED + OK이고 클레임이 없거나 철회됐을 때만 DELIVERING으로 바꾼다. 건마다 송장 값이 달라 한 건씩이다. */
   dispatchProductOrder(sellerId: string, item: NaverDispatchItem, now: Date): Promise<boolean>;
+  findClaimsGeneratedAt(sellerId: string): Promise<Date | null>;
+  /** claimOrderGeneration과 같은 선점이다. */
+  claimClaimGeneration(sellerId: string, expected: Date | null, now: Date): Promise<boolean>;
+  /** PAYED + 클레임 없음. 최근 생성순 100건. */
+  listCancelableOrders(sellerId: string): Promise<NaverStoredProductOrder[]>;
+  listCancelRequests(sellerId: string): Promise<NaverStoredProductOrder[]>;
+  /** 읽은 발주확인 상태 그대로이고 PAYED + 클레임 없음일 때만 클레임을 붙인다. */
+  openCancelClaim(
+    sellerId: string,
+    order: Pick<NaverStoredProductOrder, 'productOrderId' | 'placeOrderStatus'>,
+    change: NaverCancelChange,
+    now: Date,
+  ): Promise<boolean>;
+  /** CANCEL_REQUEST만 CANCEL_REJECT로 바꾼다. */
+  withdrawCancelClaim(sellerId: string, productOrderId: string, now: Date): Promise<boolean>;
+  /** CANCEL_REQUEST만 CANCELING으로 바꾸고 승인 시각을 남긴다. */
+  approveCancelClaim(sellerId: string, productOrderId: string, now: Date): Promise<boolean>;
+  /** CANCELING을 전부 CANCEL_DONE·CANCELED로 마무리한다. */
+  completeCancelingOrders(sellerId: string, now: Date): Promise<void>;
 }
 
 const toStoredProductOrder = (row: typeof naverProductOrders.$inferSelect): NaverStoredProductOrder => ({
@@ -64,8 +85,15 @@ const toStoredProductOrder = (row: typeof naverProductOrders.$inferSelect): Nave
   deliveryCompany: row.deliveryCompany,
   trackingNumber: row.trackingNumber,
   dispatchedAt: row.dispatchedAt,
+  claimType: row.claimType,
+  claimStatus: row.claimStatus,
+  claimPayload: row.claimPayload,
   payload: row.payload,
 });
+
+/** 클레임 날짜 한 칸만 바꾼다. 읽어서 payload를 통째로 다시 쓰면 그사이 바뀐 값을 덮어쓴다. */
+const setClaimDate = (key: 'cancelApprovalDate' | 'cancelCompletedDate', date: Date) =>
+  sql`jsonb_set(${naverProductOrders.claimPayload}, ${`{${key}}`}, to_jsonb(${date.toISOString()}::text))`;
 
 export const createNaverRepository = (): NaverRepository => ({
   findSellerByApiKey: async (apiKey) => {
@@ -268,9 +296,116 @@ export const createNaverRepository = (): NaverRepository => ({
           eq(naverProductOrders.productOrderId, item.productOrderId),
           eq(naverProductOrders.productOrderStatus, 'PAYED'),
           eq(naverProductOrders.placeOrderStatus, 'OK'),
+          or(isNull(naverProductOrders.claimStatus), eq(naverProductOrders.claimStatus, 'CANCEL_REJECT')),
         ),
       )
       .returning({ productOrderId: naverProductOrders.productOrderId });
     return rows.length > 0;
+  },
+
+  findClaimsGeneratedAt: async (sellerId) => {
+    const [row] = await db
+      .select({ claimsGeneratedAt: naverSellers.claimsGeneratedAt })
+      .from(naverSellers)
+      .where(eq(naverSellers.id, sellerId))
+      .limit(1);
+    return row?.claimsGeneratedAt ?? null;
+  },
+
+  claimClaimGeneration: async (sellerId, expected, now) => {
+    const [row] = await db
+      .update(naverSellers)
+      .set({ claimsGeneratedAt: now })
+      .where(
+        and(
+          eq(naverSellers.id, sellerId),
+          expected === null ? isNull(naverSellers.claimsGeneratedAt) : eq(naverSellers.claimsGeneratedAt, expected),
+        ),
+      )
+      .returning({ id: naverSellers.id });
+    return Boolean(row);
+  },
+
+  listCancelableOrders: async (sellerId) => {
+    const rows = await db
+      .select()
+      .from(naverProductOrders)
+      .where(
+        and(
+          eq(naverProductOrders.sellerId, sellerId),
+          eq(naverProductOrders.productOrderStatus, 'PAYED'),
+          isNull(naverProductOrders.claimStatus),
+        ),
+      )
+      .orderBy(desc(naverProductOrders.createdAt))
+      .limit(CANCELABLE_ORDER_LIMIT);
+    return rows.map(toStoredProductOrder);
+  },
+
+  listCancelRequests: async (sellerId) => {
+    const rows = await db
+      .select()
+      .from(naverProductOrders)
+      .where(and(eq(naverProductOrders.sellerId, sellerId), eq(naverProductOrders.claimStatus, 'CANCEL_REQUEST')));
+    return rows.map(toStoredProductOrder);
+  },
+
+  openCancelClaim: async (sellerId, order, change, now) => {
+    const rows = await db
+      .update(naverProductOrders)
+      .set({ claimType: 'CANCEL', ...change, lastChangedAt: now })
+      .where(
+        and(
+          eq(naverProductOrders.sellerId, sellerId),
+          eq(naverProductOrders.productOrderId, order.productOrderId),
+          eq(naverProductOrders.productOrderStatus, 'PAYED'),
+          isNull(naverProductOrders.claimStatus),
+          eq(naverProductOrders.placeOrderStatus, order.placeOrderStatus),
+        ),
+      )
+      .returning({ productOrderId: naverProductOrders.productOrderId });
+    return rows.length > 0;
+  },
+
+  withdrawCancelClaim: async (sellerId, productOrderId, now) => {
+    const rows = await db
+      .update(naverProductOrders)
+      .set({ claimStatus: 'CANCEL_REJECT', lastChangedAt: now })
+      .where(
+        and(
+          eq(naverProductOrders.sellerId, sellerId),
+          eq(naverProductOrders.productOrderId, productOrderId),
+          eq(naverProductOrders.claimStatus, 'CANCEL_REQUEST'),
+        ),
+      )
+      .returning({ productOrderId: naverProductOrders.productOrderId });
+    return rows.length > 0;
+  },
+
+  approveCancelClaim: async (sellerId, productOrderId, now) => {
+    const rows = await db
+      .update(naverProductOrders)
+      .set({ claimStatus: 'CANCELING', claimPayload: setClaimDate('cancelApprovalDate', now), lastChangedAt: now })
+      .where(
+        and(
+          eq(naverProductOrders.sellerId, sellerId),
+          eq(naverProductOrders.productOrderId, productOrderId),
+          eq(naverProductOrders.claimStatus, 'CANCEL_REQUEST'),
+        ),
+      )
+      .returning({ productOrderId: naverProductOrders.productOrderId });
+    return rows.length > 0;
+  },
+
+  completeCancelingOrders: async (sellerId, now) => {
+    await db
+      .update(naverProductOrders)
+      .set({
+        productOrderStatus: 'CANCELED',
+        claimStatus: 'CANCEL_DONE',
+        claimPayload: setClaimDate('cancelCompletedDate', now),
+        lastChangedAt: now,
+      })
+      .where(and(eq(naverProductOrders.sellerId, sellerId), eq(naverProductOrders.claimStatus, 'CANCELING')));
   },
 });

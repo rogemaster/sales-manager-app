@@ -77,6 +77,9 @@ const storedOrder = (
   deliveryCompany: null,
   trackingNumber: null,
   dispatchedAt: null,
+  claimType: null,
+  claimStatus: null,
+  claimPayload: null,
   payload: {
     productName: '상품1',
     optionValues: null,
