@@ -78,6 +78,10 @@ type ResolvedStatus = {
 const NO_INVOICE = { deliveryCompany: null, invoiceNumber: null, invoiceSentAt: null };
 
 const resolveStatus = (order: NaverProductOrder): ResolvedStatus | null => {
+  // 고객 취소는 발주확인 전후와 무관하게 취소완료다 — 송장 정보도 없다.
+  if (order.productOrderStatus === 'CANCELED') {
+    return { orderStatus: 'COMPLETE_CANCEL', ...NO_INVOICE };
+  }
   if (order.productOrderStatus === 'PAYED' && order.placeOrderStatus === 'NOT_YET') {
     return { orderStatus: 'NEW_ORDER', ...NO_INVOICE };
   }

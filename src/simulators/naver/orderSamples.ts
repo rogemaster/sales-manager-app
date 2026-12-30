@@ -28,3 +28,11 @@ export const SAMPLE_MEMOS: (string | null)[] = [
   '배송 전 연락 바랍니다.',
   '경비실에 맡겨주세요.',
 ];
+
+/** 시뮬레이터가 만드는 구매자 취소의 사유 예시. */
+export const SAMPLE_CANCEL_REASONS: { reason: string; detail: string }[] = [
+  { reason: '단순 변심', detail: '상품이 마음에 들지 않아 취소합니다.' },
+  { reason: '다른 상품으로 재주문', detail: '다른 상품을 다시 주문하려고 취소합니다.' },
+  { reason: '배송 지연', detail: '배송이 예정보다 늦어져 취소합니다.' },
+  { reason: '주문 실수', detail: '수량이나 옵션을 잘못 선택했습니다.' },
+];
