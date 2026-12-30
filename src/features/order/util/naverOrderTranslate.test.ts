@@ -60,6 +60,16 @@ describe('naverProductOrderPageSchema', () => {
     expect(naverProductOrderPageSchema.safeParse({ productOrders: [], nextCursor: 3 }).success).toBe(false);
   });
 
+  it('시뮬레이터가 붙이는 클레임 항목이 있어도 응답 검증을 통과한다', () => {
+    const order = {
+      ...naverOrder(),
+      claimType: 'CANCEL',
+      claimStatus: 'CANCEL_REQUEST',
+      currentClaim: { cancel: { claimId: '1' } },
+    };
+    expect(naverProductOrderPageSchema.safeParse({ productOrders: [order], nextCursor: null }).success).toBe(true);
+  });
+
   it('해석할 수 없는 결제일은 거절한다', () => {
     expect(
       naverProductOrderPageSchema.safeParse({ productOrders: [naverOrder({ paymentDate: 'x' })], nextCursor: null })
@@ -153,8 +163,16 @@ describe('toOrderFromNaver', () => {
     }
   });
 
+  it('취소된 주문은 취소완료로 번역한다 — 발주확인 전에 취소돼도', () => {
+    const result = toOrderFromNaver(naverOrder({ productOrderStatus: 'CANCELED' }), ACCOUNT, 'ORD_1', NOW);
+    expect(result).toMatchObject({
+      ok: true,
+      order: { orderStatus: 'COMPLETE_CANCEL', deliveryCompany: null, invoiceNumber: null, invoiceSentAt: null },
+    });
+  });
+
   it('알 수 없는 상태는 실패다 — 배송중인데 배송 정보가 없어도 실패다', () => {
-    expect(toOrderFromNaver(naverOrder({ productOrderStatus: 'CANCELED' }), ACCOUNT, 'ord_1', NOW)).toEqual({
+    expect(toOrderFromNaver(naverOrder({ productOrderStatus: 'RETURNED' }), ACCOUNT, 'ord_1', NOW)).toEqual({
       ok: false,
       message: UNKNOWN_ORDER_STATUS_MESSAGE,
     });
