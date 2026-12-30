@@ -210,8 +210,11 @@ export interface NaverProductOrderResponse {
   shippingAddress: NaverShippingAddress;
   shippingMemo: string | null;
   delivery: { deliveryCompany: string; trackingNumber: string; dispatchedDate: string } | null;
-  /** 클레임은 이번 범위 밖(설계 결정 3). 자리만 둔다. */
+  /** 항상 null이다. 클레임은 아래 세 항목으로 준다. */
   claim: null;
+  claimType: NaverClaimType | null;
+  claimStatus: NaverClaimStatus | null;
+  currentClaim: { cancel: NaverCancelClaimPayload & { claimStatus: NaverClaimStatus } } | null;
 }
 
 /** 다음 페이지의 시작점 — 이 주문(변경 시각, 번호) "뒤부터" 읽는다. 응답에는 인코딩된 문자열로 나간다. */

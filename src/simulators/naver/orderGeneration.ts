@@ -23,7 +23,7 @@ export const countOrdersToGenerate = (generatedAt: Date | null, now: Date): numb
   return Math.max(0, Math.min(ORDER_GENERATION_MAX, count));
 };
 
-const pick = <T>(items: readonly T[], random: Random): T => items[Math.floor(random() * items.length)];
+export const pick = <T>(items: readonly T[], random: Random): T => items[Math.floor(random() * items.length)];
 
 const randomInt = (min: number, max: number, random: Random): number => min + Math.floor(random() * (max - min + 1));
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createFakeRepository } from './fakeRepository';
 import type { Random } from './orderGeneration';
 import {
@@ -13,7 +13,13 @@ import {
   PRODUCT_ORDER_REQUEST_MAX,
   type ProductOrderQuery,
 } from './orderService';
-import type { NaverProductRequest, NaverSeller, NaverStoredProduct, NaverStoredProductOrder } from './types';
+import type {
+  NaverClaimStatus,
+  NaverProductRequest,
+  NaverSeller,
+  NaverStoredProduct,
+  NaverStoredProductOrder,
+} from './types';
 
 const SELLER: NaverSeller = { id: 'seller_1', apiKey: 'key-1', name: '판매자1' };
 const OTHER_SELLER: NaverSeller = { id: 'seller_2', apiKey: 'key-2', name: '판매자2' };
@@ -237,11 +243,14 @@ describe('listChangedProductOrders — 생성', () => {
 
 describe('listChangedProductOrders — 조회', () => {
   const noGeneration = { [SELLER.id]: NOW };
+  // 저장한 주문에 시뮬레이터의 취소가 섞이지 않게 한다.
+  const noClaims = { [SELLER.id]: NOW };
 
   it('From 이상 To 미만(반개구간)이고 다른 판매자 주문은 안 보인다', async () => {
     const repository = createFakeRepository({
       sellers: [SELLER, OTHER_SELLER],
       ordersGeneratedAt: noGeneration,
+      claimsGeneratedAt: noClaims,
       productOrders: [
         storedOrder('1000000000000001', { lastChangedAt: minutesAgo(60) }),
         storedOrder('1000000000000002', { lastChangedAt: minutesAgo(30) }),
@@ -265,6 +274,7 @@ describe('listChangedProductOrders — 조회', () => {
     const repository = createFakeRepository({
       sellers: [SELLER],
       ordersGeneratedAt: noGeneration,
+      claimsGeneratedAt: noClaims,
       productOrders: [...orders].reverse(),
     });
     const first = await listChangedProductOrders(repository, SELLER, query(), NOW, stepRandom());
@@ -293,6 +303,7 @@ describe('listChangedProductOrders — 조회', () => {
       createFakeRepository({
         sellers: [SELLER],
         ordersGeneratedAt: noGeneration,
+        claimsGeneratedAt: noClaims,
         productOrders: Array.from({ length: COUNT }, (_, i) =>
           storedOrder(orderNo(i), { lastChangedAt: minutesAgo(60) }),
         ),
@@ -351,6 +362,7 @@ describe('listChangedProductOrders — 조회', () => {
     const repository = createFakeRepository({
       sellers: [SELLER],
       ordersGeneratedAt: noGeneration,
+      claimsGeneratedAt: noClaims,
       productOrders: [
         storedOrder('1000000000000001', {
           productOrderStatus: 'DELIVERING',
@@ -368,6 +380,69 @@ describe('listChangedProductOrders — 조회', () => {
       trackingNumber: '123',
       dispatchedDate: minutesAgo(5).toISOString(),
     });
+  });
+});
+
+describe('listChangedProductOrders — 취소', () => {
+  const claimPayload = {
+    claimId: '2026100100000001',
+    cancelReason: '단순 변심',
+    cancelDetailedReason: '상품이 마음에 들지 않아 취소합니다.',
+    requestQuantity: 1,
+    claimRequestDate: minutesAgo(5).toISOString(),
+    cancelApprovalDate: null,
+    cancelCompletedDate: null,
+  };
+  const repositoryWith = (order: NaverStoredProductOrder) =>
+    createFakeRepository({
+      sellers: [SELLER],
+      productOrders: [order],
+      ordersGeneratedAt: { [SELLER.id]: NOW },
+      claimsGeneratedAt: { [SELLER.id]: NOW },
+    });
+
+  it('방금 만든 주문은 같은 조회에서 취소되지 않는다', async () => {
+    const repository = createFakeRepository({ sellers: [SELLER], products: [product(1, SELLER.id)] });
+    const result = await listChangedProductOrders(repository, SELLER, query(), NOW, stepRandom());
+    expect(result.productOrders.map((order) => order.claimStatus)).toEqual([null, null, null, null, null]);
+  });
+
+  it('다음 페이지 요청은 취소를 진행하지 않는다', async () => {
+    const canceling = storedOrder(orderNo(1), {
+      claimType: 'CANCEL',
+      claimStatus: 'CANCELING',
+      claimPayload: { ...claimPayload, cancelApprovalDate: minutesAgo(1).toISOString() },
+    });
+    const repository = createFakeRepository({ sellers: [SELLER], productOrders: [canceling] });
+    const cursor = { lastChangedAt: minutesAgo(1), productOrderId: orderNo(0) };
+    await listChangedProductOrders(repository, SELLER, query({ cursor }), NOW, stepRandom());
+    expect(repository.productOrders.get(orderNo(1))).toEqual(canceling);
+  });
+
+  it('취소요청 주문은 클레임 항목을 채우고 claim은 null이다', async () => {
+    const repository = repositoryWith(
+      storedOrder(orderNo(1), {
+        placeOrderStatus: 'OK',
+        claimType: 'CANCEL',
+        claimStatus: 'CANCEL_REQUEST',
+        claimPayload,
+      }),
+    );
+    const result = await listChangedProductOrders(repository, SELLER, query(), NOW, stepRandom());
+    expect(result.productOrders[0]).toMatchObject({
+      claimType: 'CANCEL',
+      claimStatus: 'CANCEL_REQUEST',
+      claim: null,
+    });
+    expect(result.productOrders[0].currentClaim).toEqual({
+      cancel: { ...claimPayload, claimStatus: 'CANCEL_REQUEST' },
+    });
+  });
+
+  it('클레임이 없으면 세 항목 모두 null이다', async () => {
+    const repository = repositoryWith(storedOrder(orderNo(1)));
+    const result = await listChangedProductOrders(repository, SELLER, query(), NOW, stepRandom());
+    expect(result.productOrders[0]).toMatchObject({ claimType: null, claimStatus: null, currentClaim: null });
   });
 });
 
@@ -512,6 +587,57 @@ describe('dispatchProductOrders', () => {
       { productOrderId: 'P_OTHER', code: 'NOT_FOUND' },
       { productOrderId: 'P_MISSING', code: 'NOT_FOUND' },
     ]);
+  });
+
+  const claimed = (
+    claimStatus: NaverClaimStatus,
+    productOrderStatus: NaverStoredProductOrder['productOrderStatus'] = 'PAYED',
+  ) => storedOrder('P_CLAIM', { placeOrderStatus: 'OK', productOrderStatus, claimType: 'CANCEL', claimStatus });
+
+  it.each([claimed('CANCEL_REQUEST'), claimed('CANCELING'), claimed('CANCEL_DONE', 'CANCELED')])(
+    '클레임이 $claimStatus인 주문은 쓰기를 시도하지 않고 INVALID_STATUS다',
+    async (order) => {
+      const base = createFakeRepository({ sellers: [SELLER], productOrders: [order] });
+      const write = vi.fn(base.dispatchProductOrder);
+      const result = await dispatchProductOrders(
+        { ...base, dispatchProductOrder: write },
+        SELLER,
+        [item('P_CLAIM')],
+        NOW,
+      );
+      expect(result.failProductOrderInfos[0]).toMatchObject({ productOrderId: 'P_CLAIM', code: 'INVALID_STATUS' });
+      expect(write).not.toHaveBeenCalled();
+      expect(base.productOrders.get('P_CLAIM')).toEqual(order);
+    },
+  );
+
+  it('발주확인 전에 취소완료된 주문은 NOT_CONFIRMED가 아니라 INVALID_STATUS다', async () => {
+    const order = storedOrder('P_CLAIM', {
+      productOrderStatus: 'CANCELED',
+      claimType: 'CANCEL',
+      claimStatus: 'CANCEL_DONE',
+    });
+    const repository = createFakeRepository({ sellers: [SELLER], productOrders: [order] });
+    const result = await dispatchProductOrders(repository, SELLER, [item('P_CLAIM')], NOW);
+    expect(result.failProductOrderInfos[0]).toMatchObject({ productOrderId: 'P_CLAIM', code: 'INVALID_STATUS' });
+    expect(repository.productOrders.get('P_CLAIM')).toEqual(order);
+  });
+
+  it('취소가 철회된 주문은 발송처리된다', async () => {
+    const repository = createFakeRepository({ sellers: [SELLER], productOrders: [claimed('CANCEL_REJECT')] });
+    const result = await dispatchProductOrders(repository, SELLER, [item('P_CLAIM')], NOW);
+    expect(result.successProductOrderIds).toEqual(['P_CLAIM']);
+    expect(repository.productOrders.get('P_CLAIM')?.productOrderStatus).toBe('DELIVERING');
+  });
+
+  it('읽은 뒤 취소요청이 생긴 주문은 INVALID_STATUS다', async () => {
+    const order = claimed('CANCEL_REQUEST');
+    const base = createFakeRepository({ sellers: [SELLER], productOrders: [order] });
+    const stale = { ...order, claimType: null, claimStatus: null };
+    const find = vi.fn(base.findProductOrders).mockResolvedValueOnce([stale]);
+    const result = await dispatchProductOrders({ ...base, findProductOrders: find }, SELLER, [item('P_CLAIM')], NOW);
+    expect(result.failProductOrderInfos[0]).toMatchObject({ productOrderId: 'P_CLAIM', code: 'INVALID_STATUS' });
+    expect(base.productOrders.get('P_CLAIM')).toEqual(order);
   });
 
   it('목록 밖 택배사는 INVALID_INPUT', async () => {

@@ -4,7 +4,6 @@ import type {
   NaverDispatchItem,
   NaverOrderBatchResult,
   NaverOrderFailCode,
-  NaverOrderFailInfo,
   NaverProductOrderCursor,
   NaverProductOrderListResponse,
   NaverProductOrderResponse,
@@ -12,8 +11,10 @@ import type {
   NaverStoredProductOrder,
   SimulatorResult,
 } from './types';
+import { advanceCancelClaims } from './claimService';
 import { isKnownDeliveryCompany } from './deliveryCompanies';
 import { buildOrderDrafts, countOrdersToGenerate, createOrderNumber, type Random } from './orderGeneration';
+import { toBatchResult } from './orderResult';
 
 export const PRODUCT_ORDER_PAGE_SIZE = 50;
 
@@ -150,10 +151,17 @@ export const toProductOrderResponse = (order: NaverStoredProductOrder): NaverPro
         }
       : null,
   claim: null,
+  claimType: order.claimType,
+  claimStatus: order.claimStatus,
+  currentClaim:
+    order.claimStatus && order.claimPayload
+      ? { cancel: { ...order.claimPayload, claimStatus: order.claimStatus } }
+      : null,
 });
 
 /**
- * 커서 없는 첫 요청에서만 생성한다 — 한 번의 수집(첫 페이지~마지막 페이지)에 생성은 한 번이다.
+ * 커서 없는 첫 요청에서만 취소를 진행하고 주문을 생성한다 — 한 번의 수집(첫 페이지~마지막 페이지)에 한 번이다.
+ * 취소가 생성보다 먼저다. 뒤라면 방금 만든 주문이 구매자에게 보이기도 전에 같은 조회에서 취소된다.
  * 페이지는 커서로 넘긴다. 읽은 뒤 상태가 바뀐 주문은 변경 시각이 늘어 뒤에서 다시 나올 뿐이고(번호로 중복 제거),
  * 아직 읽지 않은 주문은 앞으로 당겨지지 않는다 — offset이었다면 그 자리만큼 빠졌다.
  */
@@ -164,7 +172,10 @@ export const listChangedProductOrders = async (
   now: Date,
   random: Random,
 ): Promise<NaverProductOrderListResponse> => {
-  if (query.cursor === null) await generateOrders(repository, seller.id, now, random);
+  if (query.cursor === null) {
+    await advanceCancelClaims(repository, seller.id, now, random);
+    await generateOrders(repository, seller.id, now, random);
+  }
 
   const rows = await repository.listProductOrders({
     sellerId: seller.id,
@@ -243,30 +254,6 @@ export const parseDispatchRequest = (body: unknown): SimulatorResult<NaverDispat
   return { ok: true, data: [...items.values()] };
 };
 
-const FAIL_MESSAGES: Record<NaverOrderFailCode, string> = {
-  NOT_FOUND: '상품주문이 존재하지 않습니다.',
-  INVALID_STATUS: '처리할 수 없는 주문 상태입니다.',
-  NOT_CONFIRMED: '발주확인되지 않은 주문입니다.',
-  INVALID_INPUT: '택배사 또는 송장번호가 올바르지 않습니다.',
-};
-
-const fail = (productOrderId: string, code: NaverOrderFailCode): NaverOrderFailInfo => ({
-  productOrderId,
-  code,
-  message: FAIL_MESSAGES[code],
-});
-
-/** 결과를 요청 순서대로 모은다. code가 null이면 성공. */
-const toBatchResult = (ids: string[], outcome: Map<string, NaverOrderFailCode | null>): NaverOrderBatchResult => {
-  const result: NaverOrderBatchResult = { successProductOrderIds: [], failProductOrderInfos: [] };
-  for (const id of ids) {
-    const code = outcome.get(id) ?? null;
-    if (code) result.failProductOrderInfos.push(fail(id, code));
-    else result.successProductOrderIds.push(id);
-  }
-  return result;
-};
-
 const byId = (orders: NaverStoredProductOrder[]) => new Map(orders.map((order) => [order.productOrderId, order]));
 
 /** 발주확인 판정. 남의 주문과 없는 주문은 같은 NOT_FOUND다 — 존재 여부를 다른 판매자에게 알리지 않는다. */
@@ -310,6 +297,9 @@ export const confirmProductOrders = async (
 /** 발송처리 판정(입력 검사 뒤). 송장 수정은 범위 밖이라 이미 배송중이면 INVALID_STATUS다. */
 const dispatchFailCode = (order: NaverStoredProductOrder | undefined): NaverOrderFailCode | null => {
   if (!order) return 'NOT_FOUND';
+  // 철회된 취소만 발송할 수 있다. 요청·처리중인 주문은 productOrderStatus가 아직 PAYED라 여기서 걸러야 한다.
+  // 발주확인 검사보다 먼저다 — 발주확인 전에 취소완료된 주문에 NOT_CONFIRMED를 주면 발주확인하면 될 것처럼 읽힌다.
+  if (order.claimStatus !== null && order.claimStatus !== 'CANCEL_REJECT') return 'INVALID_STATUS';
   if (order.placeOrderStatus !== 'OK') return 'NOT_CONFIRMED';
   if (order.productOrderStatus !== 'PAYED') return 'INVALID_STATUS';
   return null;
