@@ -18,6 +18,12 @@
 
 **직접 등록 = 엑셀 주문과 같은 종류(2026-12-18 사용자).** 전화·카톡 주문을 화면에서 1건씩 넣는 입구다. 쇼핑몰은 엑셀폼 몰만 고르고(수집 경로가 있는 고정 몰과 섞지 않는다), 검증(`validateOrderRowFields`)과 저장 값(`buildManualOrderInsert`)을 엑셀과 함께 쓴다. 다른 점은 쇼핑몰주문번호가 선택이라는 것 하나이고, 비면 서버가 주문번호로 채운다. 근거: [`one-entity-many-entrances-share-validator-and-insert.md`](../../docs/solutions/architecture-patterns/one-entity-many-entrances-share-validator-and-insert.md)
 
+**쇼핑몰 취소완료는 기존 주문에도 반영한다(2027-01-01 사용자).** 발주확인·송장전송이 거절됐을 때(몰 상태를 다시 조회해 취소인지 확인)와 주문수집 때, `applyMallCancellations`(`features/order/server/orderMallCancel.ts`) 하나로 바꾼다. 추후 클레임 수집·동기화도 이 함수를 쓴다.
+
+- 발송 전 주문만 바꾼다(`MALL_CANCELABLE_STATUSES`). 송장등록 주문도 바꾸고 송장번호는 남긴다 — **사용자가** 송장등록 주문의 상태를 바꾸는 것은 여전히 잠겨 있다(`LOCKED_ORDER_STATUSES`). 두 규칙을 합치지 않는다.
+- 거절 코드 `INVALID_STATUS`만 보고 취소로 판단하지 않는다 — 이미 배송중인 주문에도 같은 코드가 온다.
+- 네이버만 해당한다(다른 몰은 취소 정보를 받을 곳이 없다). 쇼핑몰의 취소**요청**은 아직 반영하지 않는다.
+
 **엑셀폼 = 사용자 정의 쇼핑몰(2026-12-08 사용자).** 엑셀은 우리가 API로 지원하지 않는 몰의 주문을 사용자가 **한 번 손봐서** 올리는 입구다. 몰마다 다른 칸 이름은 엑셀폼(제목 → 주문 필드 매칭)이 흡수하고, 칸 안의 값은 우리 형식으로 적는다.
 
 - 폼 이름이 쇼핑몰명이고, 쇼핑몰 코드(`XL_…`)는 생성 때 서버가 부여하며 바뀌지 않는다. 기본 양식은 전 워크스페이스 공통 `XL_DEFAULT`(`기본양식`). 주문의 `mallCode`는 `MallCode = ShoppingMalls | ExcelMallCode`다.
