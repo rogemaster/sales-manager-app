@@ -6,14 +6,9 @@ import { BulkOrderStatusResult, MallSyncAction, OrderStatusTypes } from '../type
 import { MallSyncPlan, toMallSyncResult } from '../util/orderBulkStatus';
 import { MallSyncTarget } from '../util/orderMallSync';
 import { allowedFromStatuses } from '../util/orderStatusRule';
+import { applyMallCancellations, inList } from './orderMallCancel';
 import { syncOrdersToMall } from './orderMallSync';
 import { OrderActor } from './orderStore';
-
-const inList = (values: string[]) =>
-  sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `,
-  );
 
 /**
  * 같은 동작이 성공하면 그 동작의 실패 사유만 비운다 — 발주확인 성공이 송장전송 실패 사유를 지우면 안 된다.
@@ -138,6 +133,7 @@ export const clearMallSyncFailure = async ({
 /**
  * 몰 먼저 → DB(스펙 결정 7). 발주확인 일괄변경과 송장전송 두 route가 같은 순서를 쓴다 — 한 벌만 바뀌면 동작이 갈린다.
  * 몰은 성공했는데 성공 쓰기가 실패하면 예외가 그대로 올라가 500이 된다 — 다시 시도하면 몰 쪽이 멱등이라 회복된다.
+ * 쇼핑몰에서 이미 취소돼 거절된 주문은 실패로 기록하지 않고 취소완료로 바꾼다. 이 쓰기의 예외도 그대로 올린다 — 다시 실행하면 회복된다.
  * 실패 기록·재전송 사유 지우기는 부수 기록이라 실패해도 결과를 바꾸지 않는다(수집 결과 저장과 같은 원칙).
  */
 export const runMallSyncedChange = async ({
@@ -162,9 +158,12 @@ export const runMallSyncedChange = async ({
   const toChange: string[] = [];
   const viaMall: string[] = [];
   const resent: string[] = [];
+  const cancelTargets: string[] = [];
   const failed: { orderNumber: string; message: string }[] = [];
   for (const outcome of outcomes) {
-    if (!outcome.ok) {
+    if (!outcome.ok && outcome.cancelled) {
+      cancelTargets.push(outcome.orderNumber);
+    } else if (!outcome.ok) {
       failed.push({ orderNumber: outcome.orderNumber, message: outcome.message });
     } else if (changeNumbers.has(outcome.orderNumber)) {
       toChange.push(outcome.orderNumber);
@@ -182,6 +181,7 @@ export const runMallSyncedChange = async ({
     fromStatuses,
     mall: { action, viaMall },
   });
+  const cancelled = await applyMallCancellations({ target: { orderNumbers: cancelTargets }, actor, now });
 
   try {
     await clearMallSyncFailure({ orderNumbers: resent, action, ownerId: actor.ownerId });
@@ -190,5 +190,5 @@ export const runMallSyncedChange = async ({
     console.error('몰 연동 결과 기록 실패:', error);
   }
 
-  return toMallSyncResult({ plan, outcomes, updated, action });
+  return toMallSyncResult({ plan, outcomes, updated, cancelled, action });
 };

@@ -157,16 +157,40 @@ describe('toMallSyncResult', () => {
         { orderNumber: 'r2', ok: false, message: '재전송 사유' },
       ],
       updated: ['a'],
+      cancelled: [],
       action: 'CONFIRM',
     });
     expect(result).toEqual({
       successCount: 3, // a + r1 + local(변경 없음)
+      cancelledCount: 0,
       failures: [
         { id: 'b', message: ORDER_STATUS_RACE_MESSAGE },
         { id: 'c', message: formatMallSyncFailure('CONFIRM', '사유') },
         { id: 'r2', message: formatMallSyncFailure('CONFIRM', '재전송 사유') },
       ],
     });
+  });
+
+  it('취소가 반영된 주문은 따로 세고, 반영되지 않은 취소는 경합 실패다', () => {
+    const plan = planConfirmOrders(
+      ['a', 'b', 'r'],
+      [syncRow('a', 'NEW_ORDER', 'acc'), syncRow('b', 'NEW_ORDER', 'acc'), syncRow('r', 'CONFIRMED_ORDER', 'acc')],
+    );
+    const cancelled = (orderNumber: string) => ({
+      orderNumber,
+      ok: false as const,
+      message: '거절',
+      cancelled: true as const,
+    });
+    expect(
+      toMallSyncResult({
+        plan,
+        outcomes: [cancelled('a'), cancelled('b'), cancelled('r')],
+        updated: [],
+        cancelled: ['a', 'r'],
+        action: 'CONFIRM',
+      }),
+    ).toEqual({ successCount: 0, cancelledCount: 2, failures: [{ id: 'b', message: ORDER_STATUS_RACE_MESSAGE }] });
   });
 });
 

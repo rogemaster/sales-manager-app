@@ -37,6 +37,9 @@ export type OrderStatusTypes =
 /** 몰 연동 동작. 실패 사유 컬럼(orders.mall_sync_action)과 이력(order_edit_histories.mall_action)이 같은 값을 쓴다. */
 export type MallSyncAction = 'CONFIRM' | 'INVOICE';
 
+/** 수정이력의 몰 연동 종류. CANCEL은 쇼핑몰 취소를 시스템이 반영한 이력이다(실패 이력이 없다). */
+export type OrderHistoryMallAction = MallSyncAction | 'CANCEL';
+
 export type OrderDateType = 'orderCollectionDate' | 'paymentDate' | 'invoiceRegisteredAt' | 'invoiceSentAt';
 
 export type OrderSearchKey = 'orderName' | 'payeeName' | 'orderProductName' | 'orderNumber' | 'shopOrderNumber';
@@ -136,13 +139,15 @@ export interface OrderEditHistory {
   modifiedAt: string;
   modifiedBy: string;
   changedFields: string[];
-  mallAction?: MallSyncAction; // 몰을 호출한 이력에만
+  mallAction?: OrderHistoryMallAction; // 몰을 호출했거나 몰의 취소를 반영한 이력에만
   mallError?: string;          // 몰 연동 실패 사유(실패 이력은 changedFields가 빈 배열)
 }
 
 /** POST /api/orders/status 응답. 부분 성공이 정상 결과다(bulkRequest.ts 선례). */
 export interface BulkOrderStatusResult {
   successCount: number;
+  /** 쇼핑몰에서 이미 취소돼 취소완료로 바꾼 건수. 쇼핑몰을 부르지 않는 상태 변경에는 없다. */
+  cancelledCount?: number;
   failures: BulkFailure[];
 }
 

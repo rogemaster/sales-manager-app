@@ -9,9 +9,11 @@ import {
   MallSyncOutcome,
   MallSyncTarget,
   NaverSyncCall,
+  naverProductOrdersSchema,
   naverSyncResultSchema,
   splitByAccount,
   syncAccountTargets,
+  toCancelledShopOrderNumbers,
 } from '../util/orderMallSync';
 import { NAVER_RESPONSE_SHAPE_MESSAGE } from './orderCollection';
 
@@ -48,6 +50,29 @@ const callNaver = async (action: MallSyncAction, apiKey: string, part: MallSyncT
   }
 };
 
+/** 거절된 주문 중 쇼핑몰에서 취소된 쇼핑몰주문번호. 확인하지 못하면 빈 집합 — 원래 거절 사유가 그대로 남는다. */
+const findCancelledInNaver = async (apiKey: string, targets: MallSyncTarget[]): Promise<ReadonlySet<string>> => {
+  try {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/api/external/naver/product-orders/query`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productOrderIds: targets.map((target) => target.shopOrderNumber) }),
+      signal: AbortSignal.timeout(SIMULATOR_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      console.error('네이버 시뮬레이터 query 응답 오류:', response.status);
+      return new Set();
+    }
+    const body: unknown = await response.json();
+    const parsed = naverProductOrdersSchema.safeParse(body);
+    if (!parsed.success) console.error('네이버 시뮬레이터 query 응답 형식 오류:', parsed.error.issues);
+    return toCancelledShopOrderNumbers(body);
+  } catch (error) {
+    console.error('네이버 시뮬레이터 query 호출 실패:', error);
+    return new Set();
+  }
+};
+
 /**
  * 대상 주문을 계정별로 몰에 보낸다. 계정마다 차례로(수집과 같은 이유 — 부하 예측). 한 계정의 예외는 그 계정 주문만 실패시킨다.
  * 계정은 사용 여부와 무관하게 읽는다 — 사용 안 함으로 돌려도 이미 수집한 주문의 발송은 끝내야 한다(2026-10-02 사용자 확인).
@@ -76,6 +101,7 @@ export const syncOrdersToMall = async (input: {
           account: byId.get(accountId),
           targets: group,
           callNaver: (apiKey, part) => callNaver(action, apiKey, part),
+          findCancelled: findCancelledInNaver,
           random,
         })),
       );

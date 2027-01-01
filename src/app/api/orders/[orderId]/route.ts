@@ -12,10 +12,11 @@ import {
   loadOrderActor,
   orderNotFoundResponse,
 } from '@/features/order/server/orderStore';
+import { applyMallCancellations } from '@/features/order/server/orderMallCancel';
 import { syncOrdersToMall } from '@/features/order/server/orderMallSync';
 import { clearMallSyncColumns, recordMallSyncFailures } from '@/features/order/server/orderStatusBulk';
 import { MallSyncAction } from '@/features/order/types/order.types';
-import { toSyncTarget } from '@/features/order/util/orderBulkStatus';
+import { ORDER_STATUS_RACE_MESSAGE, toSyncTarget } from '@/features/order/util/orderBulkStatus';
 import { formatDetailConfirmRejection } from '@/features/order/util/orderMallSync';
 import { OrderRow, toOrder } from '@/features/order/util/orderRecord';
 import { loadMallNameResolver } from '@/features/orderExcelForm/server/mallNameResolver';
@@ -100,6 +101,18 @@ export async function PATCH(req: NextRequest, { params }: Context) {
         ownerId: session.ownerId,
       });
       if (!outcome.ok) {
+        // 몰에서 이미 취소된 주문이면 취소만 반영하고 이번 수정은 버린다 — 실패 이력도 남기지 않는다.
+        if (outcome.cancelled) {
+          const changed = await applyMallCancellations({ target: { orderNumbers: [orderId] }, actor, now });
+          if (changed.length === 0) {
+            return NextResponse.json(
+              { error: formatDetailConfirmRejection(ORDER_STATUS_RACE_MESSAGE) },
+              { status: 400 },
+            );
+          }
+          const cancelled = await findOwnedOrder(orderId, session.ownerId);
+          return cancelled ? NextResponse.json(await toOrderView(cancelled, session.ownerId)) : orderNotFoundResponse();
+        }
         try {
           await recordMallSyncFailures({
             failures: [{ orderNumber: orderId, message: outcome.message }],

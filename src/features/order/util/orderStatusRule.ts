@@ -18,6 +18,18 @@ export const LOCKED_ORDER_STATUSES: readonly OrderStatusTypes[] = [
 /** 송장전송(POST /api/orders/invoice/send)만 이 상태로 바꾼다. 사용자가 고르면 전송 없이 전송완료가 되고 송장전송완료일도 비게 된다. */
 const SYSTEM_ONLY_ORDER_STATUSES: readonly OrderStatusTypes[] = ['INVOICE_COMPLETE'];
 
+/**
+ * 쇼핑몰에서 취소된 주문을 취소완료로 바꿀 수 있는 현재 상태. 시스템 반영 전용이라 LOCKED_ORDER_STATUSES와 별개다 —
+ * 송장등록은 사용자는 못 바꾸지만 아직 발송 전이라 몰의 취소를 따른다.
+ */
+export const MALL_CANCELABLE_STATUSES: readonly OrderStatusTypes[] = [
+  'NEW_ORDER',
+  'CONFIRMED_ORDER',
+  'INVOICE_REGISTER',
+  'REQUEST_CANCEL',
+  'PROGRESS_CANCEL',
+];
+
 export const ORDER_STATUS_LOCKED_MESSAGE =
   '송장등록, 송장전송완료, 취소완료, 교환완료, 반품완료 상태인 주문은 상태를 변경할 수 없습니다.';
 export const ORDER_CONFIRM_ONLY_FROM_NEW_MESSAGE = '신규주문 상태인 주문건만 발주확인으로 변경할 수 있습니다.';

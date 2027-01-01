@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allowedFromStatuses,
   findOrderStatusChangeViolation,
+  MALL_CANCELABLE_STATUSES,
   ORDER_CONFIRM_ONLY_FROM_NEW_MESSAGE,
   ORDER_NEW_ORDER_NEXT_MESSAGE,
   ORDER_STATUS_LOCKED_MESSAGE,
@@ -112,5 +113,21 @@ describe('selectableOrderStatuses (상세 화면 상태 Select)', () => {
         expect(findOrderStatusChangeViolation(current, next as typeof current)).toBeNull();
       }
     }
+  });
+});
+
+describe('MALL_CANCELABLE_STATUSES', () => {
+  it('발송 전 상태와 진행 중인 취소만 담는다', () => {
+    expect([...MALL_CANCELABLE_STATUSES].sort()).toEqual([
+      'CONFIRMED_ORDER',
+      'INVOICE_REGISTER',
+      'NEW_ORDER',
+      'PROGRESS_CANCEL',
+      'REQUEST_CANCEL',
+    ]);
+  });
+
+  it('사용자가 송장등록 주문을 취소완료로 바꾸는 것은 계속 막는다', () => {
+    expect(findOrderStatusChangeViolation('INVOICE_REGISTER', 'COMPLETE_CANCEL')).toBe(ORDER_STATUS_LOCKED_MESSAGE);
   });
 });

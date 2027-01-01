@@ -169,22 +169,31 @@ export const planInvoiceSend = (ids: readonly string[], rows: readonly OrderSync
 /**
  * 몰 결과 + 실제 UPDATE된 주문 → 화면 결과. 몰은 성공했는데 UPDATE되지 않은 주문은 확인 뒤 다른 사람이 상태를 바꾼 것이다
  * (WHERE의 출발 상태 조건) — 성공으로 세지 않는다.
+ * cancelled: 쇼핑몰의 취소가 실제로 반영된 주문번호. 취소로 거절됐는데 여기 없으면 같은 이유의 경합이다.
  */
 export const toMallSyncResult = (input: {
   plan: MallSyncPlan;
   outcomes: MallSyncOutcome[];
   updated: readonly string[];
+  cancelled: readonly string[];
   action: MallSyncAction;
 }): BulkOrderStatusResult => {
-  const { plan, outcomes, updated, action } = input;
+  const { plan, outcomes, updated, cancelled, action } = input;
   const byNumber = new Map(outcomes.map((outcome) => [outcome.orderNumber, outcome]));
   const done = new Set(updated);
+  const cancelApplied = new Set(cancelled);
   let successCount = plan.unchangedCount;
+  let cancelledCount = 0;
   const failures: BulkFailure[] = [...plan.failures];
 
   const judge = (target: MallSyncTarget, needsUpdate: boolean) => {
     const outcome = byNumber.get(target.orderNumber);
     if (!outcome) return; // 호출자가 모든 대상의 결과를 넘긴다 — 방어용
+    if (!outcome.ok && outcome.cancelled) {
+      if (cancelApplied.has(target.orderNumber)) cancelledCount += 1;
+      else failures.push({ id: target.orderNumber, message: ORDER_STATUS_RACE_MESSAGE });
+      return;
+    }
     if (!outcome.ok) {
       failures.push({ id: target.orderNumber, message: formatMallSyncFailure(action, outcome.message) });
       return;
@@ -198,5 +207,5 @@ export const toMallSyncResult = (input: {
 
   plan.changeTargets.forEach((target) => judge(target, true));
   plan.resendTargets.forEach((target) => judge(target, false));
-  return { successCount, failures };
+  return { successCount, cancelledCount, failures };
 };

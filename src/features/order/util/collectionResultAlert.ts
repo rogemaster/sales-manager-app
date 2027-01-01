@@ -10,7 +10,9 @@ export const buildCollectionResultAlert = (results: CollectionAccountResult[]): 
   const completed = results.length - failures.length;
   const newCount = results.reduce((sum, result) => sum + result.newCount, 0);
   const duplicateCount = results.reduce((sum, result) => sum + result.duplicateCount, 0);
-  const summary = `${completed}개 계정 수집 완료 — 신규 ${newCount}건, 중복 ${duplicateCount}건`;
+  const cancelledCount = results.reduce((sum, result) => sum + result.cancelledCount, 0);
+  const cancelled = cancelledCount > 0 ? `(취소 반영 ${cancelledCount}건)` : '';
+  const summary = `${completed}개 계정 수집 완료 — 신규 ${newCount}건, 중복 ${duplicateCount}건${cancelled}`;
 
   if (failures.length === 0) return { type: 'success', message: summary };
 

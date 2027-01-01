@@ -12,6 +12,8 @@ export interface CollectOutcome {
   status: CollectionResultStatus;
   newCount: number;
   duplicateCount: number;
+  /** duplicateCount 중 쇼핑몰 취소를 반영해 취소완료로 바꾼 건수 */
+  cancelledCount: number;
   errorMessage: string | null;
 }
 
@@ -38,15 +40,18 @@ export const collectPagedOrders = async (deps: {
   fetchPage: (cursor: string | null) => Promise<PageFetch>;
   translate: (order: NaverProductOrder) => TranslateResult;
   insertOrders: (orders: OrderInsert[]) => Promise<number>;
+  applyCancellations: (shopOrderNumbers: string[]) => Promise<number>;
   maxPages?: number;
 }): Promise<CollectOutcome> => {
   const maxPages = deps.maxPages ?? COLLECTION_MAX_PAGES;
   let newCount = 0;
   let duplicateCount = 0;
+  let cancelledCount = 0;
   const failed = (errorMessage: string): CollectOutcome => ({
     status: 'FAILED',
     newCount,
     duplicateCount,
+    cancelledCount,
     errorMessage,
   });
 
@@ -67,8 +72,19 @@ export const collectPagedOrders = async (deps: {
     newCount += result.inserted;
     duplicateCount += orders.length - result.inserted;
 
+    // 이미 저장된 주문은 삽입이 건너뛰므로 쇼핑몰 취소는 따로 반영한다.
+    const cancelled = orders.filter((order) => order.orderStatus === 'COMPLETE_CANCEL');
+    if (cancelled.length > 0) {
+      try {
+        cancelledCount += await deps.applyCancellations(cancelled.map((order) => order.shopOrderNumber));
+      } catch (error) {
+        console.error('수집 취소 반영 실패:', error);
+        return failed(ORDER_SAVE_FAILED_MESSAGE);
+      }
+    }
+
     cursor = fetched.page.nextCursor;
-    if (cursor === null) return { status: 'COMPLETED', newCount, duplicateCount, errorMessage: null };
+    if (cursor === null) return { status: 'COMPLETED', newCount, duplicateCount, cancelledCount, errorMessage: null };
   }
   return failed(COLLECTION_PAGE_LIMIT_MESSAGE);
 };
@@ -79,11 +95,20 @@ export const insertGeneratedOrders = async (
   insertOrders: (orders: OrderInsert[]) => Promise<number>,
 ): Promise<CollectOutcome> => {
   const result = await insertCounting(orders, insertOrders);
-  if (!result.ok) return { status: 'FAILED', newCount: 0, duplicateCount: 0, errorMessage: ORDER_SAVE_FAILED_MESSAGE };
+  if (!result.ok) {
+    return {
+      status: 'FAILED',
+      newCount: 0,
+      duplicateCount: 0,
+      cancelledCount: 0,
+      errorMessage: ORDER_SAVE_FAILED_MESSAGE,
+    };
+  }
   return {
     status: 'COMPLETED',
     newCount: result.inserted,
     duplicateCount: orders.length - result.inserted,
+    cancelledCount: 0,
     errorMessage: null,
   };
 };

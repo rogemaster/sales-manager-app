@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildOrderUpdate,
   diffOrderFields,
+  isMallCancelledSave,
   ORDER_INVOICE_COMPANY_REQUIRED_MESSAGE,
   ORDER_INVOICE_NUMBER_REQUIRED_MESSAGE,
   orderWriteSchema,
@@ -191,5 +192,28 @@ describe('orderWriteSchema baseStatus', () => {
   it('불러온 상태를 받고, 목록 밖 값은 거절한다', () => {
     expect(orderWriteSchema.parse({ ...values, baseStatus: 'NEW_ORDER' }).baseStatus).toBe('NEW_ORDER');
     expect(firstMessage({ ...values, baseStatus: 'SHIPPED' })).not.toBeNull();
+  });
+});
+
+describe('isMallCancelledSave', () => {
+  it('발주확인으로 바꾼 저장이 취소완료로 돌아왔을 때만 참이다', () => {
+    expect(isMallCancelledSave({ baseStatus: 'NEW_ORDER', orderStatus: 'CONFIRMED_ORDER' }, 'COMPLETE_CANCEL')).toBe(
+      true,
+    );
+    expect(isMallCancelledSave({ baseStatus: 'NEW_ORDER', orderStatus: 'CONFIRMED_ORDER' }, 'CONFIRMED_ORDER')).toBe(
+      false,
+    );
+  });
+
+  it('상태를 안 건드린 저장은 그 사이 취소완료가 됐어도 정상 저장이다', () => {
+    expect(
+      isMallCancelledSave({ baseStatus: 'CONFIRMED_ORDER', orderStatus: 'CONFIRMED_ORDER' }, 'COMPLETE_CANCEL'),
+    ).toBe(false);
+  });
+
+  it('사용자가 직접 취소완료를 고른 저장은 정상 저장이다', () => {
+    expect(isMallCancelledSave({ baseStatus: 'NEW_ORDER', orderStatus: 'COMPLETE_CANCEL' }, 'COMPLETE_CANCEL')).toBe(
+      false,
+    );
   });
 });
