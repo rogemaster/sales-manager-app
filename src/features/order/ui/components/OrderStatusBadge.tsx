@@ -17,7 +17,8 @@ const STATUS_VARIANT_MAP: Record<
   | 'confirmedOrder'
   | 'invoiceRegister'
   | 'invoiceComplete'
-  | 'cancelOrder'
+  | 'cancelInProgress'
+  | 'cancelComplete'
   | 'exchangeOrder'
   | 'returnOrder'
 > = {
@@ -25,9 +26,9 @@ const STATUS_VARIANT_MAP: Record<
   CONFIRMED_ORDER: 'confirmedOrder',
   INVOICE_REGISTER: 'invoiceRegister',
   INVOICE_COMPLETE: 'invoiceComplete',
-  REQUEST_CANCEL: 'cancelOrder',
-  PROGRESS_CANCEL: 'cancelOrder',
-  COMPLETE_CANCEL: 'cancelOrder',
+  REQUEST_CANCEL: 'cancelInProgress',
+  PROGRESS_CANCEL: 'cancelInProgress',
+  COMPLETE_CANCEL: 'cancelComplete',
   REQUEST_EXCHANGE: 'exchangeOrder',
   PROGRESS_EXCHANGE: 'exchangeOrder',
   COMPLETE_EXCHANGE: 'exchangeOrder',

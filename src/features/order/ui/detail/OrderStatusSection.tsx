@@ -20,9 +20,12 @@ export const OrderStatusSection = ({ order, isEditMode }: Props) => {
 
   // 잠긴 상태(송장등록 이후·완료)는 상태를 바꿀 수 없다 — 서버도 같은 규칙으로 거절한다(orderStatusRule.ts).
   const isStatusLocked = LOCKED_ORDER_STATUSES.includes(order.orderStatus);
-  const showDeliveryFields = isEditMode
-    ? watchedStatus === 'INVOICE_REGISTER' || order.orderStatus === 'INVOICE_COMPLETE'
-    : order.orderStatus === 'INVOICE_REGISTER' || order.orderStatus === 'INVOICE_COMPLETE';
+  // 송장등록 뒤 취소된 주문 — 이미 포장·접수한 택배를 찾을 수 있게 남은 송장을 읽기 전용으로 보여준다.
+  const isCancelledWithInvoice = order.orderStatus === 'COMPLETE_CANCEL' && !!order.invoiceNumber;
+  const showDeliveryFields =
+    isCancelledWithInvoice ||
+    order.orderStatus === 'INVOICE_COMPLETE' ||
+    (isEditMode ? watchedStatus : order.orderStatus) === 'INVOICE_REGISTER';
   // 송장전송완료 뒤에는 몰에 이미 보낸 송장이라 고치지 않는다.
   const canEditInvoice = isEditMode && watchedStatus === 'INVOICE_REGISTER';
 
