@@ -23,7 +23,9 @@ const badgeVariants = cva(
         confirmedOrder: 'bg-lime-500 hover:bg-lime-600',
         invoiceRegister: 'bg-indigo-500 hover:bg-blue-600',
         invoiceComplete: 'bg-blue-900 hover:bg-blue-950',
-        cancelOrder: 'bg-blue-500 hover:bg-blue-600',
+        // 취소는 진행 중(흰 바탕)과 완료(빨간 바탕)를 색으로 구분한다 — 파란 바탕이면 신규주문과 헷갈린다.
+        cancelInProgress: 'border-red-600 bg-white text-black',
+        cancelComplete: 'border-red-600 bg-red-600 text-white',
         exchangeOrder: 'bg-yellow-500 hover:bg-yellow-600',
         returnOrder: 'bg-purple-500 hover:bg-purple-600',
       },

@@ -26,7 +26,12 @@ import type {
 import type { ExcelMallCode, MallCode } from '@/shared/types/mallCode';
 import type { OrderExcelMappings } from '@/features/orderExcelForm/types/orderExcelForm.types';
 import type { DeliveryTypeId } from '@/shared/constant/delivery.constant';
-import type { MallSyncAction, OrderClaimType, OrderStatusTypes } from '@/features/order/types/order.types';
+import type {
+  MallSyncAction,
+  OrderClaimType,
+  OrderHistoryMallAction,
+  OrderStatusTypes,
+} from '@/features/order/types/order.types';
 import type { CollectionResultStatus } from '@/features/order/types/collection.types';
 import type { OrderDownloadColumn } from '@/features/orderDownloadForm/types/orderDownloadForm.types';
 // drizzle-kit이 이 파일을 직접 실행하므로 값 import는 @ 별칭 없이 상대 경로로 둔다(타입 import는 지워져 무관하다).
@@ -355,8 +360,8 @@ export const orderEditHistories = pgTable(
     modifiedByName: text('modified_by_name').notNull(),
     modifiedByEmail: text('modified_by_email').notNull(),
     modifiedAt: timestamp('modified_at', tz).notNull(),
-    // 몰을 호출한 이력에만. 실패 이력은 changed_fields가 []이고 mall_error에 사유가 있다.
-    mallAction: text('mall_action').$type<MallSyncAction>(),
+    // 몰을 호출했거나 몰의 취소를 반영한 이력에만. 실패 이력은 changed_fields가 []이고 mall_error에 사유가 있다.
+    mallAction: text('mall_action').$type<OrderHistoryMallAction>(),
     mallError: text('mall_error'),
   },
   (table) => [

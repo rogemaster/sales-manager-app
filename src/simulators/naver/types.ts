@@ -223,6 +223,10 @@ export interface NaverProductOrderCursor {
   productOrderId: string;
 }
 
+export interface NaverProductOrderQueryResponse {
+  productOrders: NaverProductOrderResponse[];
+}
+
 export interface NaverProductOrderListResponse {
   productOrders: NaverProductOrderResponse[];
   /** 다음 페이지가 없으면 null. 그대로 cursor 쿼리에 넣는다. */

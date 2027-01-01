@@ -6,6 +6,7 @@ import type {
   NaverOrderFailCode,
   NaverProductOrderCursor,
   NaverProductOrderListResponse,
+  NaverProductOrderQueryResponse,
   NaverProductOrderResponse,
   NaverSeller,
   NaverStoredProductOrder,
@@ -196,6 +197,26 @@ export const listChangedProductOrders = async (
   };
 };
 
+const byId = (orders: NaverStoredProductOrder[]) => new Map(orders.map((order) => [order.productOrderId, order]));
+
+/**
+ * 번호로 지정한 주문의 현재 상태. 조회만 한다 — 주문 생성도 취소 진행도 하지 않는다.
+ * 없는 주문과 남의 주문은 결과에서 빠진다.
+ */
+export const getProductOrders = async (
+  repository: NaverRepository,
+  seller: NaverSeller,
+  productOrderIds: string[],
+): Promise<NaverProductOrderQueryResponse> => {
+  const found = byId(await repository.findProductOrders(seller.id, productOrderIds));
+  return {
+    productOrders: productOrderIds.flatMap((id) => {
+      const order = found.get(id);
+      return order ? [toProductOrderResponse(order)] : [];
+    }),
+  };
+};
+
 export const PRODUCT_ORDER_REQUEST_MAX = 50;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -253,8 +274,6 @@ export const parseDispatchRequest = (body: unknown): SimulatorResult<NaverDispat
   }
   return { ok: true, data: [...items.values()] };
 };
-
-const byId = (orders: NaverStoredProductOrder[]) => new Map(orders.map((order) => [order.productOrderId, order]));
 
 /** 발주확인 판정. 남의 주문과 없는 주문은 같은 NOT_FOUND다 — 존재 여부를 다른 판매자에게 알리지 않는다. */
 const confirmFailCode = (order: NaverStoredProductOrder | undefined): NaverOrderFailCode | null => {

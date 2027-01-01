@@ -43,6 +43,8 @@ export interface CollectionAccountResult {
   status: CollectionResultStatus;
   newCount: number;
   duplicateCount: number;
+  /** duplicateCount의 부분집합. 저장하지 않고 수집 응답에만 싣는다. */
+  cancelledCount: number;
   errorMessage: string | null;
 }
 

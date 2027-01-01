@@ -7,7 +7,11 @@ import { selectedAccountIdsAtom } from '../store/collect.store';
 import { buildCollectionResultAlert } from '../util/collectionResultAlert';
 import { pendingCollectionAccountIds } from '../util/collectionPending';
 import { runOrderCollection } from './runOrderCollection';
-import { COLLECTION_ACCOUNTS_QUERY_KEY, ORDER_LIST_QUERY_KEY } from '@/features/order/constant/queryKey.constant';
+import {
+  COLLECTION_ACCOUNTS_QUERY_KEY,
+  INVOICE_TARGET_ORDERS_QUERY_KEY,
+  ORDER_LIST_QUERY_KEY,
+} from '@/features/order/constant/queryKey.constant';
 import { HOME_ORDER_STATS_QUERY_KEY } from '@/features/home/constant/queryKey.constant';
 
 const RUN_ORDER_COLLECTION_MUTATION_KEY = ['runOrderCollection'];
@@ -31,10 +35,11 @@ export const useRunOrderCollection = () => {
     onError: (error) => {
       showAlert({ message: getErrorMessage(error, '주문수집 실행 중 오류가 발생했습니다.'), type: 'error' });
     },
-    // 수집으로 주문이 늘어나므로 주문 목록·홈 주문 통계도 함께 무효화한다.
+    // 수집은 주문을 늘리고 기존 주문에 쇼핑몰 취소도 반영하므로 주문 목록·송장등록 대상·홈 주문 통계도 함께 무효화한다.
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: [COLLECTION_ACCOUNTS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [ORDER_LIST_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [INVOICE_TARGET_ORDERS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [HOME_ORDER_STATS_QUERY_KEY] });
     },
   });

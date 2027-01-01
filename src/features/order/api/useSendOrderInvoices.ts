@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { useAlert } from '@/hooks/useAlert';
-import { buildBulkResultAlert } from '@/shared/utils/bulkResultAlert';
 import { getErrorMessage } from '@/shared/utils/errorMessage';
 import { selectedOrdersAtom } from '../store/search.store';
+import { buildOrderBulkAlert } from '../util/orderBulkAlert';
 import { sendOrderInvoices } from './sendOrderInvoices';
 import { ORDER_LIST_ACTION_MUTATION_KEY } from './useBulkUpdateOrderStatus';
 import { ORDER_LIST_QUERY_KEY } from '@/features/order/constant/queryKey.constant';
@@ -18,9 +18,9 @@ export const useSendOrderInvoices = () => {
   return useMutation({
     mutationKey: [ORDER_LIST_ACTION_MUTATION_KEY, 'invoice'],
     mutationFn: (orderNumbers: string[]) => sendOrderInvoices(orderNumbers),
-    onSuccess: ({ successCount, failures }) => {
+    onSuccess: (result) => {
       setSelectedOrders([]);
-      showAlert(buildBulkResultAlert('전송', successCount, failures));
+      showAlert(buildOrderBulkAlert('전송', result));
     },
     onError: (error) => showAlert({ type: 'error', message: getErrorMessage(error, '송장전송 실패') }),
     onSettled: () => {

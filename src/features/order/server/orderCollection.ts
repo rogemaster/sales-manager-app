@@ -17,6 +17,7 @@ import {
 } from '../util/naverOrderTranslate';
 import { escapeLikePattern } from '@/shared/utils/likePattern';
 import { buildRandomOrders, RandomOrderSource, toRandomOrderSource } from '../util/randomOrderGeneration';
+import { applyMallCancellations } from './orderMallCancel';
 import { OrderActor } from './orderStore';
 
 export const COLLECTION_ACCOUNT_UNAVAILABLE_MESSAGE = '수집할 수 없는 계정입니다.';
@@ -113,12 +114,18 @@ const fetchNaverPage = async (
   }
 };
 
-const collectNaver = (account: CollectingAccount, period: { start: Date; endExclusive: Date }, now: Date) => {
+const collectNaver = (
+  account: CollectingAccount,
+  period: { start: Date; endExclusive: Date },
+  actor: OrderActor,
+  now: Date,
+) => {
   if (!account.apiKey) {
     return Promise.resolve<CollectOutcome>({
       status: 'FAILED',
       newCount: 0,
       duplicateCount: 0,
+      cancelledCount: 0,
       errorMessage: MALL_ACCOUNT_MISSING_MESSAGE,
     });
   }
@@ -126,6 +133,10 @@ const collectNaver = (account: CollectingAccount, period: { start: Date; endExcl
     fetchPage: (cursor) => fetchNaverPage(account.apiKey, period, cursor),
     translate: (productOrder) => toOrderFromNaver(productOrder, account, newOrderNumber(), now),
     insertOrders,
+    applyCancellations: async (shopOrderNumbers) => {
+      const target = { mallCode: account.mallCode, shopOrderNumbers };
+      return (await applyMallCancellations({ target, actor, now })).length;
+    },
   });
 };
 
@@ -240,6 +251,7 @@ export const runCollection = async (input: {
         status: 'FAILED',
         newCount: 0,
         duplicateCount: 0,
+        cancelledCount: 0,
         errorMessage: COLLECTION_ACCOUNT_UNAVAILABLE_MESSAGE,
       });
       continue;
@@ -249,13 +261,19 @@ export const runCollection = async (input: {
     let generated = false;
     try {
       if (account.mallCode === 'NSST') {
-        outcome = await collectNaver(account, period, now);
+        outcome = await collectNaver(account, period, actor, now);
       } else {
         ({ outcome, generated } = await collectRandom(account, period, now, random));
       }
     } catch (error) {
       console.error('주문 수집 중 에러:', error);
-      outcome = { status: 'FAILED', newCount: 0, duplicateCount: 0, errorMessage: COLLECTION_UNEXPECTED_ERROR_MESSAGE };
+      outcome = {
+        status: 'FAILED',
+        newCount: 0,
+        duplicateCount: 0,
+        cancelledCount: 0,
+        errorMessage: COLLECTION_UNEXPECTED_ERROR_MESSAGE,
+      };
     }
 
     try {

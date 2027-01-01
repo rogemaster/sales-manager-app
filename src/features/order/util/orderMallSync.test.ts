@@ -12,6 +12,7 @@ import {
   naverSyncResultSchema,
   splitByAccount,
   syncAccountTargets,
+  toCancelledShopOrderNumbers,
   toOutcomesFromNaver,
 } from './orderMallSync';
 
@@ -107,6 +108,7 @@ describe('syncAccountTargets', () => {
       account: undefined,
       targets: [target('a', 'gone')],
       callNaver: vi.fn(okCall),
+      findCancelled: async () => new Set<string>(),
       random: () => 0.9,
     });
     expect(outcomes).toEqual([{ orderNumber: 'a', ok: false, message: MALL_ACCOUNT_MISSING_MESSAGE }]);
@@ -118,6 +120,7 @@ describe('syncAccountTargets', () => {
       account: { id: 'acc', mallCode: 'NSST', apiKey: '' },
       targets: [target('a', 'acc')],
       callNaver: call,
+      findCancelled: async () => new Set<string>(),
       random: () => 0.9,
     });
     expect(outcomes).toEqual([{ orderNumber: 'a', ok: false, message: MALL_ACCOUNT_MISSING_MESSAGE }]);
@@ -134,6 +137,7 @@ describe('syncAccountTargets', () => {
       account: { id: 'acc', mallCode: 'NSST', apiKey: 'key' },
       targets,
       callNaver: call,
+      findCancelled: async () => new Set<string>(),
       random: () => 0.9,
     });
     expect(call).toHaveBeenCalledTimes(2);
@@ -148,6 +152,7 @@ describe('syncAccountTargets', () => {
       account: { id: 'acc', mallCode: 'COUP', apiKey: '' },
       targets: [target('a', 'acc')],
       callNaver: call,
+      findCancelled: async () => new Set<string>(),
       random: () => 0.9,
     });
     expect(outcomes).toEqual([{ orderNumber: 'a', ok: true, viaMall: true }]);
@@ -158,5 +163,84 @@ describe('syncAccountTargets', () => {
 describe('formatDetailConfirmRejection', () => {
   it('저장하지 않았다는 안내를 붙인다', () => {
     expect(formatDetailConfirmRejection('사유')).toBe('발주확인 실패: 사유. 변경 내용은 저장되지 않았습니다.');
+  });
+
+  it('마침표로 끝나는 사유에 마침표를 겹쳐 붙이지 않는다', () => {
+    expect(formatDetailConfirmRejection('사유입니다.')).toBe(
+      '발주확인 실패: 사유입니다. 변경 내용은 저장되지 않았습니다.',
+    );
+  });
+});
+
+describe('toCancelledShopOrderNumbers', () => {
+  it('CANCELED만 고르고, 모양이 틀리면 빈 집합이다', () => {
+    const body = {
+      productOrders: [
+        { productOrderId: '1', productOrderStatus: 'CANCELED' },
+        { productOrderId: '2', productOrderStatus: 'DELIVERING' },
+      ],
+    };
+    expect([...toCancelledShopOrderNumbers(body)]).toEqual(['1']);
+    expect(toCancelledShopOrderNumbers({ productOrders: 'x' }).size).toBe(0);
+    expect(toCancelledShopOrderNumbers(null).size).toBe(0);
+  });
+});
+
+describe('syncAccountTargets — 취소 판별', () => {
+  const account = { id: 'acc', mallCode: 'NSST', apiKey: 'key' };
+  const targets = ['ok', 'cancelled', 'shipped', 'missing'].map((id) => target(id, 'acc'));
+  const callNaver = async () => ({
+    ok: true as const,
+    result: {
+      successProductOrderIds: ['shop_ok'],
+      failProductOrderInfos: [
+        { productOrderId: 'shop_cancelled', code: 'INVALID_STATUS', message: '' },
+        { productOrderId: 'shop_shipped', code: 'INVALID_STATUS', message: '' },
+        { productOrderId: 'shop_missing', code: 'NOT_FOUND', message: '' },
+      ],
+    },
+  });
+  const rejected = (orderNumber: string) => ({
+    orderNumber,
+    ok: false,
+    message: NAVER_SYNC_FAIL_MESSAGES.INVALID_STATUS,
+  });
+
+  it('INVALID_STATUS만 조회하고 취소된 주문에만 표시한다', async () => {
+    const findCancelled = vi.fn<(apiKey: string, targets: MallSyncTarget[]) => Promise<Set<string>>>(
+      async () => new Set(['shop_cancelled']),
+    );
+    const outcomes = await syncAccountTargets({ account, targets, callNaver, findCancelled, random: () => 0.9 });
+    expect(findCancelled.mock.calls[0][1].map((t) => t.orderNumber)).toEqual(['cancelled', 'shipped']);
+    expect(outcomes).toEqual([
+      { orderNumber: 'ok', ok: true, viaMall: true },
+      { ...rejected('cancelled'), cancelled: true },
+      rejected('shipped'),
+      { orderNumber: 'missing', ok: false, message: NAVER_SYNC_FAIL_MESSAGES.NOT_FOUND },
+    ]);
+  });
+
+  it('조회가 예외를 던져도 성공한 주문은 성공, 거절된 주문은 원래 사유로 실패', async () => {
+    const findCancelled = async () => {
+      throw new Error('timeout');
+    };
+    const outcomes = await syncAccountTargets({ account, targets, callNaver, findCancelled, random: () => 0.9 });
+    expect(outcomes[0]).toEqual({ orderNumber: 'ok', ok: true, viaMall: true });
+    expect(outcomes[1]).toEqual(rejected('cancelled'));
+  });
+
+  it('INVALID_STATUS가 없으면 조회하지 않는다', async () => {
+    const findCancelled = vi.fn(async () => new Set<string>());
+    await syncAccountTargets({
+      account,
+      targets: [target('ok', 'acc')],
+      callNaver: async () => ({
+        ok: true as const,
+        result: { successProductOrderIds: ['shop_ok'], failProductOrderInfos: [] },
+      }),
+      findCancelled,
+      random: () => 0.9,
+    });
+    expect(findCancelled).not.toHaveBeenCalled();
   });
 });

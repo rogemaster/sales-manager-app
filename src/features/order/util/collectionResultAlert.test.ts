@@ -7,6 +7,7 @@ const ok = (accountId: string, newCount: number, duplicateCount = 0): Collection
   status: 'COMPLETED',
   newCount,
   duplicateCount,
+  cancelledCount: 0,
   errorMessage: null,
 });
 const fail = (accountId: string, errorMessage: string, newCount = 0): CollectionAccountResult => ({
@@ -14,6 +15,7 @@ const fail = (accountId: string, errorMessage: string, newCount = 0): Collection
   status: 'FAILED',
   newCount,
   duplicateCount: 0,
+  cancelledCount: 0,
   errorMessage,
 });
 
@@ -23,6 +25,12 @@ describe('buildCollectionResultAlert', () => {
       type: 'success',
       message: '2개 계정 수집 완료 — 신규 5건, 중복 1건',
     });
+  });
+
+  it('취소 반영이 있으면 중복 건수 뒤에 적는다', () => {
+    expect(buildCollectionResultAlert([{ ...ok('a', 2, 5), cancelledCount: 1 }]).message).toBe(
+      '1개 계정 수집 완료 — 신규 2건, 중복 5건(취소 반영 1건)',
+    );
   });
 
   it('일부 실패면 warning, 첫 사유와 나머지 건수 — 실패 계정이 넣은 건수도 합계에 든다', () => {

@@ -13,7 +13,8 @@ import { getOrderComments } from '../../api/getOrderComments';
 import { getOrderHistory } from '../../api/getOrderHistory';
 import { updateOrder } from '../../api/updateOrder';
 import { Order, OrderDetail } from '../../types/order.types';
-import { orderWriteSchema, OrderWriteValues } from '../../util/orderWrite';
+import { DETAIL_MALL_CANCELLED_MESSAGE } from '../../util/orderMallSync';
+import { isMallCancelledSave, orderWriteSchema, OrderWriteValues } from '../../util/orderWrite';
 import { OrderInfoSection } from './OrderInfoSection';
 import { OrdererRecipientSection } from './OrdererRecipientSection';
 import { OrderStatusSection } from './OrderStatusSection';
@@ -72,19 +73,27 @@ export const OrderDetailLayout = ({ orderId }: Props) => {
   const { mutate: saveOrder, isPending } = useMutation({
     mutationFn: (values: OrderWriteValues) => updateOrder(orderId, values),
     onSuccess: (updatedOrder: Order, values) => {
-      // 클레임 메모는 같은 요청으로 저장됐다 — 다시 조회하지 않고 보낸 값으로 맞춘다.
-      const updatedClaim = claim ? { ...claim, handlerNote: values.claim?.handlerNote ?? claim.handlerNote } : claim;
+      const mallCancelled = isMallCancelledSave(values, updatedOrder.orderStatus);
+      // 클레임 메모는 같은 요청으로 저장됐다 — 다시 조회하지 않고 보낸 값으로 맞춘다. 몰 취소만 반영됐으면 메모는 저장되지 않았다.
+      const updatedClaim =
+        claim && !mallCancelled ? { ...claim, handlerNote: values.claim?.handlerNote ?? claim.handlerNote } : claim;
       form.reset({ ...updatedOrder, claim: updatedClaim ?? undefined });
       queryClient.setQueryData([ORDER_QUERY_KEY, orderId, workspaceOwnerId], updatedOrder);
       queryClient.setQueryData([ORDER_CLAIM_QUERY_KEY, orderId, workspaceOwnerId], updatedClaim);
       queryClient.invalidateQueries({ queryKey: [ORDER_HISTORY_QUERY_KEY, orderId, workspaceOwnerId] });
       queryClient.invalidateQueries({ queryKey: [ORDER_LIST_QUERY_KEY] });
       setIsEditMode(false);
-      showAlert({ type: 'success', message: '주문 수정 완료' });
+      showAlert(
+        mallCancelled
+          ? { type: 'warning', message: DETAIL_MALL_CANCELLED_MESSAGE }
+          : { type: 'success', message: '주문 수정 완료' },
+      );
     },
     onError: (error) => {
       showAlert({ type: 'error', message: error.message });
       // 발주확인이 몰에서 거절되면 저장은 안 됐지만 실패 사유·이력은 기록됐다 — 바로 보이게 다시 읽는다.
+      // 다른 사용자가 먼저 바꿨거나 응답이 끊긴 경우도 있어 주문도 다시 읽는다. 입력 중인 폼 값은 그대로 남는다.
+      queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEY, orderId, workspaceOwnerId] });
       queryClient.invalidateQueries({ queryKey: [ORDER_HISTORY_QUERY_KEY, orderId, workspaceOwnerId] });
       queryClient.invalidateQueries({ queryKey: [ORDER_LIST_QUERY_KEY] });
     },
@@ -97,8 +106,9 @@ export const OrderDetailLayout = ({ orderId }: Props) => {
       showAlert({ type: 'warning', message: parsed.error.issues[0]?.message ?? '입력값을 확인해주세요.' });
       return;
     }
-    // 연 시점 상태를 함께 보내 "상태를 안 건드린 저장"이 다른 사용자의 상태 변경을 되돌리지 않게 한다.
-    saveOrder({ ...parsed.data, baseStatus: order?.orderStatus });
+    // 폼을 채운 시점의 상태를 함께 보내 "상태를 안 건드린 저장"이 다른 사용자의 상태 변경을 되돌리지 않게 한다.
+    // 조회 값(order)은 폼을 채운 뒤에도 다시 읽혀 바뀌므로 쓰지 않는다 — 서버가 그 차이를 사용자의 상태 변경으로 본다.
+    saveOrder({ ...parsed.data, baseStatus: form.formState.defaultValues?.orderStatus });
   });
 
   const handleCancel = () => {

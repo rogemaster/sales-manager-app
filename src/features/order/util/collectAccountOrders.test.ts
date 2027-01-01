@@ -46,11 +46,18 @@ describe('collectPagedOrders', () => {
         cursors.push(cursor);
         return pages.shift()!;
       },
+      applyCancellations: async () => 0,
       translate: translateOk,
       insertOrders,
     });
     expect(cursors).toEqual([null, 'c1']);
-    expect(outcome).toEqual({ status: 'COMPLETED', newCount: 2, duplicateCount: 1, errorMessage: null });
+    expect(outcome).toEqual({
+      status: 'COMPLETED',
+      newCount: 2,
+      duplicateCount: 1,
+      cancelledCount: 0,
+      errorMessage: null,
+    });
   });
 
   it('최대 페이지에서 멈추고 실패로 남긴다 — 읽은 만큼은 저장한다', async () => {
@@ -58,6 +65,7 @@ describe('collectPagedOrders', () => {
     let n = 0;
     const outcome = await collectPagedOrders({
       fetchPage: async () => page([`P${++n}`], `c${n}`),
+      applyCancellations: async () => 0,
       translate: translateOk,
       insertOrders,
       maxPages: 3,
@@ -67,6 +75,7 @@ describe('collectPagedOrders', () => {
       status: 'FAILED',
       newCount: 3,
       duplicateCount: 0,
+      cancelledCount: 0,
       errorMessage: COLLECTION_PAGE_LIMIT_MESSAGE,
     });
   });
@@ -75,6 +84,7 @@ describe('collectPagedOrders', () => {
     const pages: PageFetch[] = [page(['A'], 'c1'), { ok: false, message: '외부 쇼핑몰 응답 없음' }];
     const outcome = await collectPagedOrders({
       fetchPage: async () => pages.shift()!,
+      applyCancellations: async () => 0,
       translate: translateOk,
       insertOrders: fakeInsert().insertOrders,
     });
@@ -82,6 +92,7 @@ describe('collectPagedOrders', () => {
       status: 'FAILED',
       newCount: 1,
       duplicateCount: 0,
+      cancelledCount: 0,
       errorMessage: '외부 쇼핑몰 응답 없음',
     });
   });
@@ -91,6 +102,7 @@ describe('collectPagedOrders', () => {
     const { insertOrders, calls } = fakeInsert();
     const outcome = await collectPagedOrders({
       fetchPage: async () => pages.shift()!,
+      applyCancellations: async () => 0,
       translate: (order) =>
         order.productOrderId === 'X' ? { ok: false, message: '알 수 없는 주문 상태입니다.' } : translateOk(order),
       insertOrders,
@@ -100,6 +112,7 @@ describe('collectPagedOrders', () => {
       status: 'FAILED',
       newCount: 1,
       duplicateCount: 0,
+      cancelledCount: 0,
       errorMessage: '알 수 없는 주문 상태입니다.',
     });
   });
@@ -107,6 +120,7 @@ describe('collectPagedOrders', () => {
   it('삽입이 예외를 던지면 그 계정만 실패', async () => {
     const outcome = await collectPagedOrders({
       fetchPage: async () => page(['A'], null),
+      applyCancellations: async () => 0,
       translate: translateOk,
       insertOrders: async () => {
         throw new Error('db down');
@@ -116,6 +130,7 @@ describe('collectPagedOrders', () => {
       status: 'FAILED',
       newCount: 0,
       duplicateCount: 0,
+      cancelledCount: 0,
       errorMessage: ORDER_SAVE_FAILED_MESSAGE,
     });
   });
@@ -124,11 +139,62 @@ describe('collectPagedOrders', () => {
     const { insertOrders, calls } = fakeInsert();
     const outcome = await collectPagedOrders({
       fetchPage: async () => page([], null),
+      applyCancellations: async () => 0,
       translate: translateOk,
       insertOrders,
     });
     expect(calls).toEqual([]);
     expect(outcome.status).toBe('COMPLETED');
+  });
+});
+
+describe('collectPagedOrders — 취소 반영', () => {
+  const translate = (order: NaverProductOrder): TranslateResult => ({
+    ok: true,
+    order: {
+      shopOrderNumber: order.productOrderId,
+      orderStatus: order.productOrderId.startsWith('X') ? 'COMPLETE_CANCEL' : 'NEW_ORDER',
+    } as OrderInsert,
+  });
+
+  it('취소완료 주문만 넘기고 페이지별로 더한다. 취소가 없는 페이지는 부르지 않는다', async () => {
+    const pages = [page(['A', 'X1'], 'c1'), page(['B'], 'c2'), page(['X2'], null)];
+    const calls: string[][] = [];
+    const outcome = await collectPagedOrders({
+      fetchPage: async () => pages.shift()!,
+      translate,
+      insertOrders: fakeInsert(['X1', 'X2']).insertOrders,
+      applyCancellations: async (numbers) => {
+        calls.push(numbers);
+        return numbers.length;
+      },
+    });
+    expect(calls).toEqual([['X1'], ['X2']]);
+    expect(outcome).toEqual({
+      status: 'COMPLETED',
+      newCount: 2,
+      duplicateCount: 2,
+      cancelledCount: 2,
+      errorMessage: null,
+    });
+  });
+
+  it('취소 반영이 실패하면 수집은 실패지만 넣은 건수는 유지한다', async () => {
+    const outcome = await collectPagedOrders({
+      fetchPage: async () => page(['A', 'X1'], null),
+      translate,
+      insertOrders: fakeInsert(['X1']).insertOrders,
+      applyCancellations: async () => {
+        throw new Error('db down');
+      },
+    });
+    expect(outcome).toEqual({
+      status: 'FAILED',
+      newCount: 1,
+      duplicateCount: 1,
+      cancelledCount: 0,
+      errorMessage: ORDER_SAVE_FAILED_MESSAGE,
+    });
   });
 });
 
@@ -139,6 +205,7 @@ describe('insertGeneratedOrders', () => {
       status: 'COMPLETED',
       newCount: 1,
       duplicateCount: 1,
+      cancelledCount: 0,
       errorMessage: null,
     });
   });
@@ -149,6 +216,7 @@ describe('insertGeneratedOrders', () => {
       status: 'COMPLETED',
       newCount: 0,
       duplicateCount: 0,
+      cancelledCount: 0,
       errorMessage: null,
     });
     expect(calls).toEqual([]);

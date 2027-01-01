@@ -113,6 +113,18 @@ export const resolveRequestedStatus = (
   requested: OrderStatusTypes,
 ): OrderStatusTypes => (base !== undefined && requested === base ? current : requested);
 
+/**
+ * 발주확인으로 바꾼 저장이 취소완료로 돌아왔는지 — 몰에서 이미 취소돼 취소만 반영되고 나머지 수정은 버려진 저장이다.
+ * 상태를 안 건드린 저장이나 사용자가 취소완료를 직접 고른 저장은 아니다.
+ */
+export const isMallCancelledSave = (
+  values: Pick<OrderWriteValues, 'baseStatus' | 'orderStatus'>,
+  savedStatus: OrderStatusTypes,
+): boolean =>
+  values.baseStatus !== 'CONFIRMED_ORDER' &&
+  values.orderStatus === 'CONFIRMED_ORDER' &&
+  savedStatus === 'COMPLETE_CANCEL';
+
 /** 손대지 않은 송장번호는 그대로 둔다 — 하이픈이 든 예전 값이 주소만 고친 저장으로 바뀌고 이력에 남지 않게. */
 const resolveInvoiceNumber = (input: string | null | undefined, current: string | null): string | null =>
   input && input === current ? current : toNullable(normalizeInvoiceNumber(input ?? ''));

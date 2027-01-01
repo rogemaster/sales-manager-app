@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { useAlert } from '@/hooks/useAlert';
-import { buildBulkResultAlert } from '@/shared/utils/bulkResultAlert';
 import { getErrorMessage } from '@/shared/utils/errorMessage';
 import { selectedInvoiceOrdersAtom } from '../store/invoice.store';
+import { buildOrderBulkAlert } from '../util/orderBulkAlert';
 import { sendOrderInvoices } from './sendOrderInvoices';
 import { ORDER_LIST_ACTION_MUTATION_KEY } from './useBulkUpdateOrderStatus';
 import { INVOICE_TARGET_ORDERS_QUERY_KEY, ORDER_LIST_QUERY_KEY } from '@/features/order/constant/queryKey.constant';
@@ -21,9 +21,9 @@ export const useSendInvoiceTargetOrders = () => {
   return useMutation({
     mutationKey: [ORDER_LIST_ACTION_MUTATION_KEY, 'invoiceScreenSend'],
     mutationFn: (orderNumbers: string[]) => sendOrderInvoices(orderNumbers),
-    onSuccess: ({ successCount, failures }) => {
+    onSuccess: (result) => {
       setSelectedOrders([]);
-      showAlert(buildBulkResultAlert('전송', successCount, failures));
+      showAlert(buildOrderBulkAlert('전송', result));
     },
     onError: (error) => showAlert({ type: 'error', message: getErrorMessage(error, '송장전송 실패') }),
     // promise를 돌려준다 — 새 목록이 올 때까지 mutation이 진행 중으로 남아 버튼이 잠기고, 화면의 입력 초기화도
