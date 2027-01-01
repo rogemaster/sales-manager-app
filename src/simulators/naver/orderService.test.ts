@@ -5,6 +5,7 @@ import {
   confirmProductOrders,
   dispatchProductOrders,
   encodeCursor,
+  getProductOrders,
   listChangedProductOrders,
   parseConfirmRequest,
   parseDispatchRequest,
@@ -703,5 +704,34 @@ describe('dispatchProductOrders', () => {
     const repository = createFakeRepository({ sellers: [SELLER], productOrders: [shipped] });
     const result = await dispatchProductOrders(repository, SELLER, [item('P_SENT', { trackingNumber: '999' })], NOW);
     expect(result.failProductOrderInfos[0]).toMatchObject({ productOrderId: 'P_SENT', code: 'INVALID_STATUS' });
+  });
+});
+
+describe('getProductOrders', () => {
+  it('요청한 순서로 돌려주고 없는 주문과 남의 주문은 뺀다', async () => {
+    const repository = createFakeRepository({
+      sellers: [SELLER, OTHER_SELLER],
+      productOrders: [
+        storedOrder('P1'),
+        storedOrder('P2', { productOrderStatus: 'CANCELED' }),
+        storedOrder('P_OTHER', { sellerId: OTHER_SELLER.id }),
+      ],
+    });
+    const result = await getProductOrders(repository, SELLER, ['P2', 'P_OTHER', 'GHOST', 'P1']);
+    expect(ids(result)).toEqual(['P2', 'P1']);
+    expect(result.productOrders[0].productOrderStatus).toBe('CANCELED');
+  });
+
+  it('조회만 한다 — 주문을 만들거나 승인된 취소를 완료시키지 않는다', async () => {
+    const repository = createFakeRepository({
+      sellers: [SELLER],
+      products: [product(1, SELLER.id)],
+      productOrders: [storedOrder('P1', { placeOrderStatus: 'OK', claimType: 'CANCEL', claimStatus: 'CANCELING' })],
+    });
+    await getProductOrders(repository, SELLER, ['P1']);
+    expect(await repository.findOrdersGeneratedAt(SELLER.id)).toBeNull();
+    expect(await repository.findClaimsGeneratedAt(SELLER.id)).toBeNull();
+    const [order] = await repository.findProductOrders(SELLER.id, ['P1']);
+    expect(order.claimStatus).toBe('CANCELING');
   });
 });
